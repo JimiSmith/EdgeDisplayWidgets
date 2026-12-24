@@ -76,6 +76,8 @@ class Bridge(QObject):
     #: name; with fifteen tiles that was fifteen conversions per frame. The
     #: tiles fetch it with `cached()` once they know they want it.
     moduleUpdated = Signal(str)
+    #: The video window is about to open.
+    videoOpened = Signal()
     #: The video window has closed; whatever was paused for it may resume.
     videoClosed = Signal()
     #: The `display` block of the config changed.
@@ -566,6 +568,7 @@ class Bridge(QObject):
         process.setProcessEnvironment(environment)
         # Its errors belong in our log, not in the void.
         process.setProcessChannelMode(QProcess.ForwardedChannels)
+        self.videoOpened.emit()
         process.start()
         self._player = process
 

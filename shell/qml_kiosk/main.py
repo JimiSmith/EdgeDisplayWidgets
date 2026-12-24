@@ -250,6 +250,13 @@ def main(argv: list[str] | None = None) -> int:
         # Later, once the move is done; a move back on its own needs nothing.
         window.screenChanged.connect(lambda _screen: QTimer.singleShot(0, put_back))
 
+        if os.environ.get("EDGE_DIRECT_TOUCH") == "1":
+            from touch import DirectTouch
+            touch = DirectTouch(window)
+            # The video window is another program, tapped through the desktop.
+            bridge.videoOpened.connect(touch.close)
+            bridge.videoClosed.connect(touch.open)
+
     log(f"running: {bridge.summary()}")
     return app.exec()
 

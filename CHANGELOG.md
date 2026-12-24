@@ -4,6 +4,10 @@
 
 ### New
 
+- **Taps on the Edge that leave the desktop alone, for niri.** With
+  `scripts/direct-touch.sh on` the kiosk reads the touchscreen itself, so a tap
+  no longer takes the keyboard from the window one is typing in. It ignores
+  the touchscreen while the session is locked.
 - **A theme's file can change while it is in use.** The display watches the
   stylesheet of the current theme and shows a change right away. A program
   that follows the desktop's colours can write a theme this way, and working

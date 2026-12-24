@@ -158,6 +158,31 @@ whether to keep it, and it goes back unless you choose Keep Changes. To keep
 another scale, run it as `EDGE_KIOSK_KEEP_SCALE=1 ./scripts/window-rule.sh`
 (or the installer the same way) and set the scale in the display settings.
 
+**niri.** Every tap on the Edge makes it the active screen there: the window
+one is typing in loses the keyboard, and new windows open on the Edge.
+`scripts/direct-touch.sh on` has the kiosk read the touchscreen itself, so
+niri sees no tap. It asks for the sudo password once, for a udev rule that
+lets you read this one touchscreen; `off` undoes it. The kiosk turns taps with
+an Edge that is mounted upside down, and ignores them while the session is
+locked. An Edge on its side is not supported. niri's own settings do the rest:
+the pointer never crosses to a screen that touches no other one.
+
+```kdl
+input {
+    touch { map-to-output "DP-1"; }    // for when the kiosk is not running
+}
+output "DP-1" { position x=0 y=10000; }     // the Edge, touching no other screen
+output "DP-3" { position x=0 y=0; focus-at-startup; }    // the main monitor
+window-rule {
+    match app-id="^edge-dashboard$"
+    open-on-output "DP-1"
+    open-focused false
+}
+```
+
+niri does not count such taps as activity, so it may switch the screens off
+while only the Edge is in use. The next tap switches them on again.
+
 **The tray icon** uses StatusNotifierItem over D-Bus, which Plasma, Waybar,
 XFCE, Cinnamon and most others implement. GNOME needs the *AppIndicator and
 KStatusNotifierItem Support* extension. Without any of it the backend runs

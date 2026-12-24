@@ -162,6 +162,34 @@ Skalierung behalten will, startet es als
 `EDGE_KIOSK_KEEP_SCALE=1 ./scripts/window-rule.sh` (oder den Installer genauso)
 und stellt die Skalierung in den Bildschirmeinstellungen ein.
 
+**niri.** Dort macht jeder Tipp auf den Edge ihn zum aktiven Bildschirm: das
+Fenster, in dem man gerade schreibt, verliert die Tastatur, und neue Fenster
+öffnen sich auf dem Edge. Mit `scripts/direct-touch.sh on` liest der Kiosk den
+Touchscreen selbst, und niri sieht keinen Tipp. Das Skript fragt einmal nach
+dem sudo-Passwort, für eine udev-Regel, die dich diesen einen Touchscreen
+lesen lässt; `off` macht es rückgängig. Der Kiosk dreht Tipps mit, wenn der
+Edge kopfüber montiert ist, und übergeht sie, solange die Sitzung gesperrt
+ist. Ein hochkant stehender Edge wird nicht unterstützt. Den Rest erledigen
+niris eigene Einstellungen: der Zeiger wechselt nie auf einen Bildschirm, der
+keinen anderen berührt.
+
+```kdl
+input {
+    touch { map-to-output "DP-1"; }    // falls der Kiosk nicht läuft
+}
+output "DP-1" { position x=0 y=10000; }     // der Edge, berührt keinen anderen
+output "DP-3" { position x=0 y=0; focus-at-startup; }    // der Hauptmonitor
+window-rule {
+    match app-id="^edge-dashboard$"
+    open-on-output "DP-1"
+    open-focused false
+}
+```
+
+niri zählt solche Tipps nicht als Aktivität und schaltet die Bildschirme
+vielleicht ab, während nur der Edge benutzt wird. Der nächste Tipp schaltet
+sie wieder ein.
+
 **Das Symbol in der Leiste** nutzt StatusNotifierItem über D-Bus, was Plasma,
 Waybar, XFCE, Cinnamon und die meisten anderen umsetzen. GNOME braucht dafür
 die Erweiterung *AppIndicator and KStatusNotifierItem Support*. Ohne das läuft
