@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### New
+
+- **A theme's file can change while it is in use.** The display watches the
+  stylesheet of the current theme and shows a change right away. A program
+  that follows the desktop's colours can write a theme this way, and working
+  on a theme needs no switching back and forth.
+
 ## 1.9.2 · 24 December 2026
 
 ### New
