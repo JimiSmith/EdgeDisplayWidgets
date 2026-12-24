@@ -276,6 +276,22 @@ export interface DeviceModeStatus {
   job: DeviceModeJob | null;
 }
 
+/** What `/api/touch` returns, see backend/touch.py. */
+export type TouchStatus =
+  | { offered: false }
+  | {
+      offered: true;
+      enabled: boolean;
+      /** The rule that lets the kiosk read the touchscreen is there. */
+      permitted: boolean;
+      /** What the kiosk says; null while none is running. */
+      state: "off" | "reading" | "waiting" | "sideways" | "permission" | "error" | "video" | null;
+      /** Null when niri did not say, or the Edge is the only screen. */
+      layout: { edge: string; apart: boolean; config: string } | null;
+      /** The password was not given: what to run by hand instead. */
+      command?: string;
+    };
+
 /** A manifest text: one string, or one per language code. */
 export type Localized = string | Record<string, string>;
 

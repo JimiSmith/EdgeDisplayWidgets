@@ -109,6 +109,8 @@ class Bridge(QObject):
         #: The video player, while one is running, and the output it uses.
         self._player: QProcess | None = None
         self._output = ""
+        #: Whether the touchscreen is read directly, see touch.py.
+        self._touch = "off"
         self._sprite: str | None = None
         self._display: dict = display_module.settings(None)
         #: Burn-in protection: whether the night window is open, where the
@@ -162,9 +164,20 @@ class Bridge(QObject):
     def set_output(self, name: str) -> None:
         """Which display the window ended up on; the video uses the same one."""
         self._output = name
+        self._report()
 
     def output(self) -> str:
         return self._output
+
+    def set_touch(self, state: str) -> None:
+        self._touch = state
+        self._report()
+
+    def _report(self) -> None:
+        """Tell the backend about this window, for the settings window."""
+        if self._online:
+            self._socket.sendTextMessage(json.dumps(
+                {"kiosk": {"touch": self._touch, "output": self._output}}))
 
     # -- configuration -----------------------------------------------------
 
@@ -607,6 +620,7 @@ class Bridge(QObject):
         self._retry_ms = 500
         self._online = True
         self.onlineChanged.emit()
+        self._report()
         # Back after an outage: the config may have changed while the backend
         # was away (an update, a restart), and no settings frame says so.
         if self._connected_once:

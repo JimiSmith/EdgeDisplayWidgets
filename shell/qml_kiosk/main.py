@@ -250,12 +250,21 @@ def main(argv: list[str] | None = None) -> int:
         # Later, once the move is done; a move back on its own needs nothing.
         window.screenChanged.connect(lambda _screen: QTimer.singleShot(0, put_back))
 
-        if os.environ.get("EDGE_DIRECT_TOUCH") == "1":
+        # Only on niri, whatever the config says: elsewhere nothing may tell
+        # the kiosk that the session is locked (see touch.session_open).
+        if "niri" in os.environ.get("XDG_CURRENT_DESKTOP", "").lower():
             from touch import DirectTouch
             touch = DirectTouch(window)
+            touch.stateChanged.connect(bridge.set_touch)
             # The video window is another program, tapped through the desktop.
-            bridge.videoOpened.connect(touch.close)
-            bridge.videoClosed.connect(touch.open)
+            bridge.videoOpened.connect(lambda: touch.pause(True))
+            bridge.videoClosed.connect(lambda: touch.pause(False))
+
+            def follow_switch() -> None:
+                touch.enable(bridge.display["direct_touch"])
+
+            bridge.displayChanged.connect(follow_switch)
+            follow_switch()
 
     log(f"running: {bridge.summary()}")
     return app.exec()

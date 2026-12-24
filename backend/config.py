@@ -77,6 +77,9 @@ class DisplayConfig(BaseModel):
     #: given in Celsius, so someone reading the weather in Fahrenheit may
     #: still want these in Celsius.
     system_units: Literal["same", "metric", "imperial"] = "same"
+    #: The kiosk reads the touchscreen itself, past the desktop. Only does
+    #: something on niri; see backend/touch.py.
+    direct_touch: bool = False
 
 
 class AppearanceConfig(BaseModel):

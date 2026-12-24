@@ -30,7 +30,7 @@ from fastapi.staticfiles import StaticFiles
 from loguru import logger
 from pydantic import BaseModel, Field
 
-from . import autostart, device_mode, gpus, host, plugin_layout, plugins, store, wallpapers
+from . import autostart, device_mode, gpus, host, plugin_layout, plugins, store, touch, wallpapers
 from .config import AppConfig, ModuleConfig, load_config
 from .hub import Hub
 from .joplin import JoplinError
@@ -396,7 +396,9 @@ def _settings_view(cfg: AppConfig) -> dict[str, Any]:
     return {
         "default_theme": cfg.default_theme,
         "default_language": cfg.default_language,
-        "display": cfg.display.model_dump(),
+        # The touch switch has a card and a route of its own. In here, a draft
+        # of the other display settings would carry an old value back.
+        "display": cfg.display.model_dump(exclude={"direct_touch"}),
         "appearance": cfg.appearance.model_dump(),
         "modules": modules,
         "pages": [p.model_dump() for p in cfg.pages],
@@ -425,6 +427,10 @@ class _RevalidatingStaticFiles(StaticFiles):
 
 
 class AutostartPayload(BaseModel):
+    enabled: bool
+
+
+class TouchPayload(BaseModel):
     enabled: bool
 
 
@@ -700,6 +706,8 @@ def create_app(config_path: str | Path | None = None) -> FastAPI:
 
     hub = Hub(cfg)
     device = device_mode.DeviceMode()
+    #: What each connected kiosk last said about itself, by its socket.
+    kiosks: dict[int, dict[str, str]] = {}
 
     # The tray icon is opt-in through the environment rather than the config,
     # because it must not appear when the app is merely constructed: the test
@@ -1637,6 +1645,41 @@ def create_app(config_path: str | Path | None = None) -> FastAPI:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
         return JSONResponse({"job": device.job()}, headers=_NO_STORE)
 
+    # ----------------------------------------------------------------- Touch
+
+    def touch_status(**more: Any) -> JSONResponse:
+        kiosk = next(reversed(kiosks.values()), None)
+        return JSONResponse({**touch.status(current_cfg().display.direct_touch, kiosk), **more},
+                            headers=_NO_STORE)
+
+    @app.get("/api/touch")
+    def get_touch() -> JSONResponse:
+        """Whether the kiosk reads the touchscreen itself, and how that goes."""
+        return touch_status()
+
+    @app.post("/api/touch")
+    async def set_touch(payload: TouchPayload) -> JSONResponse:
+        """Switch it on or off. On asks for the password if the permission is
+        missing; without it nothing changes and `command` says what to run."""
+        if payload.enabled:
+            if not touch.offered(current_cfg().display.direct_touch):
+                raise HTTPException(status_code=409, detail="only offered on niri, without device mode")
+            refused = any(kiosk["touch"] == "permission" for kiosk in kiosks.values())
+            if ((refused or not touch.permitted())
+                    and not await asyncio.to_thread(touch.change_permission, True)):
+                return await asyncio.to_thread(touch_status, command=touch.command(True))
+        await apply_settings({"display": {"direct_touch": payload.enabled}})
+        return await asyncio.to_thread(touch_status)
+
+    @app.delete("/api/touch/permission")
+    def remove_touch_permission() -> JSONResponse:
+        """Take the udev rule back, once the switch is off."""
+        if current_cfg().display.direct_touch:
+            raise HTTPException(status_code=409, detail="switch it off first")
+        if not touch.change_permission(False):
+            return touch_status(command=touch.command(False))
+        return touch_status()
+
     @app.get("/api/settings")
     async def get_settings() -> JSONResponse:
         """Editable subset of the config, with secrets masked (see `_settings_view`)."""
@@ -1783,10 +1826,14 @@ def create_app(config_path: str | Path | None = None) -> FastAPI:
         tray.update(clients=hub_now.client_count)
         try:
             while True:
-                await ws.receive_text()
+                # Only a kiosk says anything.
+                report = touch.kiosk_report(await ws.receive_text())
+                if report is not None:
+                    kiosks[id(ws)] = report
         except WebSocketDisconnect:
             pass
         finally:
+            kiosks.pop(id(ws), None)
             await hub_now.disconnect(ws)
             tray.update(clients=hub_now.client_count)
 

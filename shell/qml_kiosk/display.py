@@ -30,6 +30,7 @@ DEFAULTS: dict = {
     "gpu": "auto",
     "units": "metric",
     "system_units": "same",
+    "direct_touch": False,
 }
 #: Values of `gpu`; see webflags.choose_gpu.
 GPUS = ("auto", "nvidia", "amd", "intel")
@@ -84,6 +85,8 @@ def settings(raw: object, weather: object = None) -> dict:
         "units": block.get("units") if block.get("units") in UNITS else d["units"],
         "system_units": (block.get("system_units") if block.get("system_units") in SYSTEM_UNITS
                          else d["system_units"]),
+        # Only a real yes: this one takes the touchscreen from the desktop.
+        "direct_touch": block.get("direct_touch") is True,
     }
 
 

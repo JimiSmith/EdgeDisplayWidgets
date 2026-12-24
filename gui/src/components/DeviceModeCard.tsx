@@ -17,9 +17,10 @@ const message = (exc: unknown) => (exc instanceof Error ? exc.message : String(e
  * edgedash-device does the work and brings its own words, in both languages:
  * why it cannot run here, what is untried, each step and how it ended. This
  * card shows them as they come and only has words of its own for the rest.
- * Nothing is downloaded before someone presses a button.
+ * Nothing is downloaded before someone presses a button. `touchInstead` points
+ * to the Touch card where device mode cannot work.
  */
-export function DeviceModeCard() {
+export function DeviceModeCard({ touchInstead }: { touchInstead: boolean }) {
   const { t, i18n } = useTranslation();
   const [status, setStatus] = useState<DeviceModeStatus | null>(null);
   const [busy, setBusy] = useState(false);
@@ -104,6 +105,9 @@ export function DeviceModeCard() {
           {!running && status?.check_error && <div className="hint warn">{status.check_error}</div>}
 
           {!running && check && !check.installed && <Texts of={check.reasons} warn />}
+          {!running && check && !check.installed && !check.possible && touchInstead && (
+            <div className="hint">{t("device.touch_instead")}</div>
+          )}
           {!running && check && !check.installed && check.possible && (
             <>
               <Texts of={check.notes} />

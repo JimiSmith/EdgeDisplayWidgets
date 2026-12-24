@@ -4,9 +4,13 @@ import { useTranslation } from "react-i18next";
 import { ApiError, api } from "../api/client";
 import { useDraft } from "../lib/useDraft";
 import { useStore } from "../store";
-import type { AutostartStatus, DisplaySettings, Gpu, GpuList, Units } from "../types";
+import type { AutostartStatus, DisplaySettings, Gpu, GpuList, TouchStatus, Units } from "../types";
 import { DeviceModeCard } from "./DeviceModeCard";
 import { SaveBar } from "./SaveBar";
+import { TouchCard } from "./TouchCard";
+
+/** How often the Touch card asks what the kiosk says. */
+const TOUCH_POLL_MS = 2000;
 
 /**
  * Settings of this machine and its display.
@@ -19,6 +23,7 @@ import { SaveBar } from "./SaveBar";
 export function SystemView() {
   const { t } = useTranslation();
   const [status, setStatus] = useState<AutostartStatus | null>(null);
+  const [touch, setTouch] = useState<TouchStatus | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -34,6 +39,23 @@ export function SystemView() {
       });
     return () => {
       cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    let timer = 0;
+    let cancelled = false;
+    const ask = async () => {
+      const value = await api.touch().catch(() => null);
+      if (cancelled) return;
+      if (value) setTouch(value);
+      // Not offered here, and that does not change while the window is open.
+      if (value?.offered !== false) timer = window.setTimeout(() => void ask(), TOUCH_POLL_MS);
+    };
+    void ask();
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
     };
   }, []);
 
@@ -91,7 +113,8 @@ export function SystemView() {
         )}
       </div>
 
-      <DeviceModeCard />
+      <DeviceModeCard touchInstead={touch?.offered ?? false} />
+      {touch?.offered && <TouchCard status={touch} onStatus={setTouch} />}
       <DisplayCard />
     </div>
   );

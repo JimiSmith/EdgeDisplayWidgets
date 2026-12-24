@@ -2,12 +2,13 @@
 
 Some compositors make a screen the active one with every tap on it, and the
 window one is typing in loses the keyboard. niri does, whatever kind of window
-is tapped. So with EDGE_DIRECT_TOUCH=1 the kiosk opens the touchscreen itself
+is tapped. So with `display.direct_touch` the kiosk opens the touchscreen itself
 and takes it for itself alone (EVIOCGRAB): the desktop sees no tap, and has the
 touchscreen back as soon as the kiosk lets go of it or exits.
 
 This file finds and decodes the device and knows nothing of Qt; touch.py puts
-the result into the window. scripts/direct-touch.sh sets both up.
+the result into the window. The card under System, Touch in the
+settings window switches it on, or scripts/direct-touch.sh.
 """
 
 from __future__ import annotations

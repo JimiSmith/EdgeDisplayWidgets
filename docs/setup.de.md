@@ -164,14 +164,19 @@ und stellt die Skalierung in den Bildschirmeinstellungen ein.
 
 **niri.** Dort macht jeder Tipp auf den Edge ihn zum aktiven Bildschirm: das
 Fenster, in dem man gerade schreibt, verliert die Tastatur, und neue Fenster
-öffnen sich auf dem Edge. Mit `scripts/direct-touch.sh on` liest der Kiosk den
-Touchscreen selbst, und niri sieht keinen Tipp. Das Skript fragt einmal nach
-dem sudo-Passwort, für eine udev-Regel, die dich diesen einen Touchscreen
-lesen lässt; `off` macht es rückgängig. Der Kiosk dreht Tipps mit, wenn der
-Edge kopfüber montiert ist, und übergeht sie, solange die Sitzung gesperrt
-ist. Ein hochkant stehender Edge wird nicht unterstützt. Den Rest erledigen
-niris eigene Einstellungen: der Zeiger wechselt nie auf einen Bildschirm, der
-keinen anderen berührt.
+öffnen sich auf dem Edge. Mit **Tipps beim Dashboard halten**, im
+Einstellungsfenster unter **System**, **Touch**, liest der Kiosk den
+Touchscreen selbst, und niri sieht keinen Tipp. Beim ersten Mal wird nach dem
+Passwort gefragt, für eine udev-Regel, die dich diesen einen Touchscreen lesen
+lässt; **Berechtigung entfernen** nimmt sie zurück. Die Karte sagt auch, ob es
+funktioniert. Im Terminal leisten `scripts/direct-touch.sh on` und `off`
+dasselbe. Der Kiosk dreht Tipps mit, wenn der Edge kopfüber montiert ist, und
+übergeht sie, solange die Sitzung gesperrt ist. Ein hochkant stehender Edge
+wird nicht unterstützt.
+
+Den Rest erledigen niris eigene Einstellungen: der Zeiger wechselt nie auf
+einen Bildschirm, der keinen anderen berührt. Die Karte zeigt diese Zeilen mit
+den Namen und Positionen deiner Bildschirme:
 
 ```kdl
 input {

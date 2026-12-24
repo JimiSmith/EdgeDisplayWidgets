@@ -31,6 +31,7 @@ import type {
   StoreUploadResult,
   StoreUser,
   ThemesResponse,
+  TouchStatus,
   WeatherPlace,
   WidgetsResponse,
 } from "../types";
@@ -170,6 +171,13 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ enabled }),
     }),
+
+  touch: () => request<TouchStatus>("/api/touch"),
+  /** Takes as long as someone needs to type the password. */
+  setTouch: (enabled: boolean) =>
+    request<TouchStatus>("/api/touch", { method: "POST", body: JSON.stringify({ enabled }) }),
+  removeTouchPermission: () =>
+    request<TouchStatus>("/api/touch/permission", { method: "DELETE" }),
 
   /** The Edge as a device of its own. Downloads nothing. */
   deviceMode: () => request<DeviceModeStatus>("/api/device-mode"),

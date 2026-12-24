@@ -160,12 +160,18 @@ another scale, run it as `EDGE_KIOSK_KEEP_SCALE=1 ./scripts/window-rule.sh`
 
 **niri.** Every tap on the Edge makes it the active screen there: the window
 one is typing in loses the keyboard, and new windows open on the Edge.
-`scripts/direct-touch.sh on` has the kiosk read the touchscreen itself, so
-niri sees no tap. It asks for the sudo password once, for a udev rule that
-lets you read this one touchscreen; `off` undoes it. The kiosk turns taps with
-an Edge that is mounted upside down, and ignores them while the session is
-locked. An Edge on its side is not supported. niri's own settings do the rest:
-the pointer never crosses to a screen that touches no other one.
+**Keep taps on the dashboard**, under **System**, **Touch** in the settings
+window, has the kiosk read the touchscreen itself, so niri sees no tap. The
+first time it asks for the password, for a udev rule that lets you read this
+one touchscreen; **Remove permission** takes the rule back. The card also says
+whether it works. In a terminal `scripts/direct-touch.sh on` and `off` do the
+same. The kiosk turns taps with an Edge that is mounted upside down, and
+ignores them while the session is locked. An Edge on its side is not
+supported.
+
+niri's own settings do the rest: the pointer never crosses to a screen that
+touches no other one. The card shows these lines with the names and positions
+of your screens:
 
 ```kdl
 input {

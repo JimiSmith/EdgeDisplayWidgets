@@ -8,6 +8,7 @@ stop a tap that never passes through the desktop.
 
 from __future__ import annotations
 
+import errno
 import json
 import os
 import socket
@@ -15,7 +16,7 @@ import sys
 import time
 
 import touchscreen
-from PySide6.QtCore import QObject, QPoint, QSocketNotifier, Qt, QTimer
+from PySide6.QtCore import QObject, QPoint, QSocketNotifier, Qt, QTimer, Signal
 from PySide6.QtDBus import QDBusConnection, QDBusInterface, QDBusMessage
 from PySide6.QtTest import QTest
 
@@ -72,7 +73,10 @@ def wake_screens() -> None:
 
 
 class DirectTouch(QObject):
-    """Reads the touchscreen for `window` while it is there."""
+    """Reads the touchscreen for `window` while it is there, once enabled."""
+
+    #: One of the states in backend/touch.py, for the settings window.
+    stateChanged = Signal(str)
 
     def __init__(self, window, allowed=session_open, find=touchscreen.find) -> None:
         super().__init__(window)
@@ -87,17 +91,40 @@ class DirectTouch(QObject):
         self._fingers: set[int] = set()
         self._ignore = False
         self._last = 0.0
-        self._told = ""
+        self._told = ("off", "")
+        self._enabled = False
+        self._paused = False
         self._retry = QTimer(self)
         self._retry.setInterval(RETRY_MS)
-        self._retry.timeout.connect(self.open)
-        self.open()
+        self._retry.timeout.connect(self._open)
 
-    def _tell(self, message: str) -> None:
+    def enable(self, on: bool) -> None:
+        self._enabled = on
+        self._follow()
+
+    def pause(self, on: bool) -> None:
+        """Leave the touchscreen to the desktop while a video plays."""
+        self._paused = on
+        self._follow()
+
+    def _follow(self) -> None:
+        if self._enabled and not self._paused:
+            self._open()
+            return
+        self._close()
+        if self._enabled:
+            self._tell("video", "left to the desktop while a video plays")
+        else:
+            self._tell("off", "left to the desktop")
+
+    def _tell(self, state: str, message: str) -> None:
         """Once, not with every attempt."""
-        if message != self._told:
+        before, self._told = self._told, (state, message)
+        if state != before[0]:
+            self.stateChanged.emit(state)
+        # Off from the start is nothing to mention.
+        if self._told != before and (state != "off" or before[1]):
             log(message)
-        self._told = message
 
     def _turned(self) -> bool | None:
         """Whether the desktop shows the picture upside down; None on its side."""
@@ -106,16 +133,16 @@ class DirectTouch(QObject):
             return None
         return now == Qt.ScreenOrientation.InvertedLandscapeOrientation
 
-    def open(self) -> None:
+    def _open(self) -> None:
         if self._fd >= 0:
             return
         self._retry.start()
         path = self._find()
         if path is None:
-            self._tell("the Edge's touchscreen is not there, waiting for it")
+            self._tell("waiting", "the Edge's touchscreen is not there, waiting for it")
             return
         if self._turned() is None:
-            self._tell("the Edge stands on its side, which this cannot do; the desktop keeps the touchscreen")
+            self._tell("sideways", "the Edge stands on its side, which this cannot do; the desktop keeps the touchscreen")
             return
         fd = -1
         try:
@@ -126,16 +153,17 @@ class DirectTouch(QObject):
         except OSError as exc:
             if fd >= 0:
                 os.close(fd)
-            self._tell(f"cannot take {path}, the desktop keeps it: {exc.strerror}. See scripts/direct-touch.sh")
+            self._tell("permission" if exc.errno in (errno.EACCES, errno.EPERM) else "error",
+                       f"cannot take {path}, the desktop keeps it: {exc.strerror}")
             return
         self._fd = fd
         self._decoder = touchscreen.Decoder()
         self._notifier = QSocketNotifier(fd, QSocketNotifier.Type.Read, self)
         self._notifier.activated.connect(self._read)
         self._retry.stop()
-        self._tell(f"reading {path} directly")
+        self._tell("reading", f"reading {path} directly")
 
-    def close(self) -> None:
+    def _close(self) -> None:
         """Hand the touchscreen back to the desktop."""
         self._retry.stop()
         if self._fd < 0:
@@ -145,7 +173,6 @@ class DirectTouch(QObject):
         self._notifier = None
         os.close(self._fd)
         self._fd = -1
-        self._told = ""
         if self._fingers and not self._ignore:
             self._deliver([(slot, "release", 0, 0) for slot in sorted(self._fingers)])
         self._fingers.clear()
@@ -158,7 +185,7 @@ class DirectTouch(QObject):
         except OSError:
             data = b""
         if not data:                # unplugged, or asleep with the picture
-            self.close()
+            self._close()
             self._retry.start()
             return
         for frame in self._decoder.feed(data):

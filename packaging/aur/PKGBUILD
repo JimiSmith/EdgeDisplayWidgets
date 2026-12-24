@@ -92,6 +92,8 @@ package() {
   install -d "$share"
   cp -r backend shell frontend widgets examples "$share/"
   install -Dm644 config.yaml "$share/config.yaml"
+  # The Touch card runs it as root.
+  install -Dm755 scripts/direct-touch.sh "$share/scripts/direct-touch.sh"
   find "$share" -name '__pycache__' -prune -exec rm -rf {} +
   python -m compileall -q -d "/usr/share/$pkgname" "$share/backend" "$share/shell"
 

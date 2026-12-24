@@ -93,6 +93,11 @@ def _installed_copy() -> Path | None:
     return script if re.search(r'^VERSION = "', text, re.MULTILINE) else None
 
 
+def installed() -> bool:
+    """Whether device mode is set up, without asking the installer."""
+    return _installed_copy() is not None
+
+
 def _download() -> bytes:
     data = bytearray()
     try:
@@ -381,4 +386,4 @@ class DeviceMode:
             job["running"] = False
 
 
-__all__ = ["RELEASE", "DeviceMode", "DeviceModeBusy", "DeviceModeError", "fetch"]
+__all__ = ["RELEASE", "DeviceMode", "DeviceModeBusy", "DeviceModeError", "fetch", "installed"]
