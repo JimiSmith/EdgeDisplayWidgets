@@ -107,3 +107,28 @@ def test_every_shipped_theme_parses():
         fx = theme_module.effects(path.stem, THEMES, colours)
         assert set(fx) == set(theme_module.NO_EFFECTS)
         assert theme_module.metrics(path.stem, THEMES)["tile_radius"] >= 0
+
+
+def _wallpapers(folder, line):
+    (folder / "t.css").write_text(f":root {{\n  --bg: #000000;\n  {line}\n}}\n", encoding="utf-8")
+    return theme_module.wallpapers("t", folder)
+
+
+def test_stylesheet_names_a_wallpaper(tmp_path):
+    folder = tmp_path / "themes"
+    folder.mkdir()
+    # Characters that end a value or a block in CSS, and a space.
+    outside = tmp_path / "a; b} c.png"
+    outside.touch()
+    (folder / "near.JPG").touch()
+    assert _wallpapers(folder, f'--wallpaper: "{outside}";') == [outside.as_uri()]
+    assert "wallpaper" not in theme_module.load("t", folder)
+    assert _wallpapers(folder, '--wallpaper: "near.JPG";') == [(folder / "near.JPG").as_uri()]
+
+
+def test_a_wallpaper_that_cannot_be_shown_is_left_out(tmp_path):
+    (tmp_path / "notes.txt").touch()
+    (tmp_path / "folder.png").mkdir()
+    for name in ("", "missing.png", "notes.txt", "folder.png", "x" * 5000 + ".png"):
+        assert _wallpapers(tmp_path, f'--wallpaper: "{name}";') == []
+    assert _wallpapers(tmp_path, "") == []

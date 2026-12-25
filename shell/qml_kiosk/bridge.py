@@ -235,7 +235,7 @@ class Bridge(QObject):
         # the theme's, and their opacity on the theme's tile colour.
         appearance = cfg.get("appearance") or {}
         self._wallpapers = (theme_module.own_wallpapers(appearance)
-                            or theme_module.wallpapers(name))
+                            or theme_module.wallpapers(name, THEMES_DIR))
         if isinstance(appearance, dict) and appearance.get("tile_opacity") is not None:
             self._theme["card-bg"] = theme_module.with_opacity(
                 self._theme["card-bg"], appearance["tile_opacity"], self._theme["bg"])
