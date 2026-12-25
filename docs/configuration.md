@@ -135,7 +135,7 @@ the next save.
 
 ### Own pictures and tile opacity
 
-`appearance` holds what applies over whichever theme is picked. Both are set
+`appearance` holds what applies over whichever theme is picked. All of it is set
 under **Theme** in the settings window.
 
 ```yaml
@@ -143,6 +143,7 @@ appearance:
   wallpapers:                # pictures behind the pages, one per page in turn
     - 3f1c0a9b2e7d4c61.jpg
   tile_opacity: 80           # percent, 0 to 100; leave out to keep the theme's
+  show_desktop: false        # niri: the desktop's wallpaper instead of pictures
 ```
 
 `wallpapers` takes the place of the theme's own pictures; with an empty list
@@ -150,7 +151,8 @@ the theme's apply. The names are copies the settings window keeps in
 `~/.local/share/edge-dashboard/wallpapers/` (`EDGE_WALLPAPERS_DIR` moves the
 folder). A picture added there is shown at once, and removing it deletes the
 copy. `tile_opacity` keeps the tile colour as the theme shows it, its
-`--card-bg` laid over its `--bg`, and sets how opaque that is.
+`--card-bg` laid over its `--bg`, and sets how opaque that is. `show_desktop`
+is read when the kiosk starts, see niri in [setup.md](setup.md).
 
 ## Module configuration
 

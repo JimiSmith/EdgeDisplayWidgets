@@ -138,7 +138,7 @@ Beim nächsten Speichern wandert sie nach `display`.
 
 ### Eigene Bilder und Deckkraft
 
-`appearance` enthält, was über jedem gewählten Design gilt. Beides stellst du
+`appearance` enthält, was über jedem gewählten Design gilt. Alles stellst du
 im Settings-Fenster unter **Design** ein.
 
 ```yaml
@@ -146,6 +146,7 @@ appearance:
   wallpapers:                # Bilder hinter den Seiten, jede Seite das nächste
     - 3f1c0a9b2e7d4c61.jpg
   tile_opacity: 80           # Prozent, 0 bis 100; weglassen behält das Design
+  show_desktop: false        # niri: Hintergrundbild des Desktops statt der Bilder
 ```
 
 `wallpapers` ersetzt die Bilder des Designs, bei einer leeren Liste gelten
@@ -154,6 +155,8 @@ die des Designs. Die Namen sind Kopien, die das Settings-Fenster in
 verlegt den Ordner). Ein hinzugefügtes Bild erscheint sofort, beim Entfernen
 wird die Kopie gelöscht. `tile_opacity` behält die Kachelfarbe, wie das
 Design sie zeigt (`--card-bg` über `--bg`), und legt fest, wie deckend sie ist.
+`show_desktop` liest der Kiosk beim Start, siehe niri in
+[setup.de.md](setup.de.md).
 
 ## Module
 

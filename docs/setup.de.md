@@ -195,6 +195,19 @@ niri zählt solche Tipps nicht als Aktivität und schaltet die Bildschirme
 vielleicht ab, während nur der Edge benutzt wird. Der nächste Tipp schaltet
 sie wieder ein.
 
+**Den Desktop hinter den Seiten zeigen**, unter **Design**, macht das Fenster
+durchsichtig, und das Hintergrundbild des Edge erscheint hinter den Kacheln.
+Widgets, die eine Shell auf diesen Desktop legt, scheinen ebenfalls durch.
+Zeichnet deine niri-Konfiguration unscharf, was hinter Fenstern liegt, nimm das
+Dashboard davon aus, nach der Regel für die Unschärfe:
+
+```kdl
+window-rule {
+    match app-id="^edge-dashboard$"
+    background-effect { blur false; }
+}
+```
+
 **Das Symbol in der Leiste** nutzt StatusNotifierItem über D-Bus, was Plasma,
 Waybar, XFCE, Cinnamon und die meisten anderen umsetzen. GNOME braucht dafür
 die Erweiterung *AppIndicator and KStatusNotifierItem Support*. Ohne das läuft

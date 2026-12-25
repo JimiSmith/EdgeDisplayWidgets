@@ -47,6 +47,8 @@
   "theme.wallpaper_add": "Bilder hinzufügen …",
   "theme.wallpaper_remove": "Entfernen",
   "theme.wallpaper_n": "Bild {{n}}",
+  "theme.show_desktop": "Den Desktop hinter den Seiten zeigen",
+  "theme.show_desktop_help": "Das Hintergrundbild des Desktops ersetzt die Bilder des Designs und deine eigenen. Auch Widgets, die auf dem Desktop des Edge liegen, scheinen durch. Speichern startet die Anzeige neu. Nur unter niri.",
   "theme.opacity": "Deckkraft der Kacheln",
   "theme.opacity_from_theme": "Wie im Design",
   "theme.opacity_help": "Wie viel vom Hintergrund durch die Kacheln scheint. Die Farbe bleibt die des Designs. Mit etwa 80 % bleibt Text auch über einem unruhigen Bild lesbar.",

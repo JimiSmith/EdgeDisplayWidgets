@@ -91,6 +91,9 @@ class AppearanceConfig(BaseModel):
     #: How opaque a tile is, in percent. `None` keeps what the theme says.
     #: Only the alpha of the theme's `--card-bg` changes, not its colour.
     tile_opacity: int | None = Field(default=None, ge=0, le=100)
+    #: The desktop's wallpaper shows behind the pages, in place of all
+    #: pictures. Only does something on niri.
+    show_desktop: bool = False
 
     @field_validator("wallpapers")
     @classmethod

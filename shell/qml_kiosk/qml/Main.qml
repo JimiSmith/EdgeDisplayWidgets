@@ -20,7 +20,7 @@ ApplicationWindow {
     visible: false
     width: 2560
     height: 720
-    color: theme ? theme["bg"] : "#0a0a0a"
+    color: bridge.showsDesktop ? "transparent" : theme ? theme["bg"] : "#0a0a0a"
     title: "Edge Dashboard"
     /*
      * Burn-in protection, part one: everything that stays put on the panel
@@ -58,7 +58,7 @@ ApplicationWindow {
         anchors.fill: parent
         transform: shift
         visible: !win.blackout
-        sources: bridge.wallpapers
+        sources: bridge.showsDesktop ? [] : bridge.wallpapers
         // While the pages are rebuilt there is no view, and falling back to 0
         // would fade to the first page's picture and back on every save.
         page: deck.item ? deck.item.currentIndex : deck.wanted

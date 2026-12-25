@@ -47,6 +47,8 @@
   "theme.wallpaper_add": "Add pictures …",
   "theme.wallpaper_remove": "Remove",
   "theme.wallpaper_n": "Picture {{n}}",
+  "theme.show_desktop": "Show the desktop behind the pages",
+  "theme.show_desktop_help": "The desktop's wallpaper takes the place of the theme's pictures and your own. Widgets that lie on the desktop of the Edge show through as well. Saving restarts the display. Only on niri.",
   "theme.opacity": "Tile opacity",
   "theme.opacity_from_theme": "As the theme sets it",
   "theme.opacity_help": "How much of the background shows through the tiles. The colour stays the theme's. About 80 % keeps text readable over a busy picture.",

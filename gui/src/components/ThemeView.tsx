@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { API_BASE, api } from "../api/client";
@@ -17,7 +17,7 @@ const DEFAULT_OPACITY = 80;
 interface ThemeDraft {
   default_theme: string;
   default_language: string;
-  appearance: { tile_opacity: number | null };
+  appearance: { tile_opacity: number | null; show_desktop: boolean };
 }
 
 export function ThemeView() {
@@ -37,12 +37,20 @@ export function ThemeView() {
         ? {
             default_theme: settings.default_theme,
             default_language: settings.default_language ?? "auto",
-            appearance: { tile_opacity: settings.appearance?.tile_opacity ?? null },
+            appearance: {
+              tile_opacity: settings.appearance?.tile_opacity ?? null,
+              show_desktop: settings.appearance?.show_desktop ?? false,
+            },
           }
         : null,
     [settings],
   );
   const { draft, dirty, state, edit, reset, save } = useDraft(upstream);
+  // Niri without device mode: the same condition as for the Touch card.
+  const [isOnNiri, setIsOnNiri] = useState(false);
+  useEffect(() => {
+    api.touch().then((touch) => setIsOnNiri(touch.offered), () => {});
+  }, []);
   if (!draft) return null;
 
   return (
@@ -71,6 +79,23 @@ export function ThemeView() {
       <WallpaperCard />
 
       <div className="card">
+        {(isOnNiri || draft.appearance.show_desktop) && (
+          <div className="row">
+            <label htmlFor="show-desktop">{t("theme.show_desktop")}</label>
+            <div className="control">
+              <input
+                id="show-desktop"
+                type="checkbox"
+                checked={draft.appearance.show_desktop}
+                onChange={(e) => {
+                  const isOn = e.target.checked;
+                  edit((d) => ({ ...d, appearance: { ...d.appearance, show_desktop: isOn } }));
+                }}
+              />
+              <div className="hint">{t("theme.show_desktop_help")}</div>
+            </div>
+          </div>
+        )}
         <div className="row">
           <label htmlFor="tile-opacity-theme">{t("theme.opacity")}</label>
           <div className="control">
@@ -82,7 +107,10 @@ export function ThemeView() {
                 onChange={(e) =>
                   edit((d) => ({
                     ...d,
-                    appearance: { tile_opacity: e.target.checked ? null : DEFAULT_OPACITY },
+                    appearance: {
+                      ...d.appearance,
+                      tile_opacity: e.target.checked ? null : DEFAULT_OPACITY,
+                    },
                   }))
                 }
               />
@@ -98,7 +126,10 @@ export function ThemeView() {
                   aria-label={t("theme.opacity")}
                   value={draft.appearance.tile_opacity}
                   onChange={(e) =>
-                    edit((d) => ({ ...d, appearance: { tile_opacity: Number(e.target.value) } }))
+                    edit((d) => ({
+                      ...d,
+                      appearance: { ...d.appearance, tile_opacity: Number(e.target.value) },
+                    }))
                   }
                 />
                 <span className="muted">{draft.appearance.tile_opacity} %</span>

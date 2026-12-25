@@ -17,6 +17,9 @@
 - **A theme's stylesheet can name a background picture.** `--wallpaper` takes
   the path of a picture anywhere on the computer, so a program that writes the
   theme can also bring the desktop's wallpaper to the display.
+- **The desktop's wallpaper behind the pages, for niri.** A switch under Theme
+  in the settings window makes the window transparent, so the Edge shows the
+  wallpaper it has as a monitor and follows every change.
 
 ## 1.9.2 · 24 December 2026
 

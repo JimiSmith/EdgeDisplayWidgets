@@ -101,6 +101,8 @@ export interface AppearanceSettings {
   wallpapers: string[];
   /** Percent; `null` keeps the theme's tile colour as it is. */
   tile_opacity: number | null;
+  /** The desktop's wallpaper in place of all pictures; niri only. */
+  show_desktop: boolean;
 }
 
 export type Units = "metric" | "imperial";

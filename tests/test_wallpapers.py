@@ -148,7 +148,7 @@ def test_the_opacity_is_saved_with_the_settings(client):
     name = client.post("/api/wallpapers", content=PNG).json()["name"]
     client.post("/api/settings", json={"appearance": {"tile_opacity": None}})
     appearance = client.get("/api/settings").json()["appearance"]
-    assert appearance == {"wallpapers": [name], "tile_opacity": None}
+    assert appearance == {"wallpapers": [name], "tile_opacity": None, "show_desktop": False}
 
 
 # -- the kiosk ----------------------------------------------------------------

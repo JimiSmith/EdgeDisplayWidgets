@@ -189,6 +189,18 @@ window-rule {
 niri does not count such taps as activity, so it may switch the screens off
 while only the Edge is in use. The next tap switches them on again.
 
+**Show the desktop behind the pages**, under **Theme**, makes the window
+transparent, so the wallpaper of the Edge shows behind the tiles. Widgets a
+shell puts on that desktop show through too. If your niri config blurs what is
+behind windows, leave the dashboard out, after the rule that blurs:
+
+```kdl
+window-rule {
+    match app-id="^edge-dashboard$"
+    background-effect { blur false; }
+}
+```
+
 **The tray icon** uses StatusNotifierItem over D-Bus, which Plasma, Waybar,
 XFCE, Cinnamon and most others implement. GNOME needs the *AppIndicator and
 KStatusNotifierItem Support* extension. Without any of it the backend runs

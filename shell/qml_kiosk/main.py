@@ -30,7 +30,7 @@ sys.path.insert(0, str(HERE))
 import configfile  # noqa: E402
 from bridge import Bridge  # noqa: E402
 from display import settings as display_settings  # noqa: E402
-from screens import moved_off, only_screen, pick_screen  # noqa: E402
+from screens import moved_off, only_screen, pick_screen, shows_desktop  # noqa: E402
 from webflags import choose_gpu, hardware_video, has_nvidia, stays_on_card  # noqa: E402
 
 DEFAULT_WIDTH = 2560
@@ -116,7 +116,9 @@ def main(argv: list[str] | None = None) -> int:
     app.setDesktopFileName("edge-dashboard")
     load_fonts()
 
-    bridge = Bridge(args.url or None, web_view=web_view)
+    see_through = shows_desktop(configfile.read().get("appearance"),
+                                os.environ.get("XDG_CURRENT_DESKTOP", ""), app.platformName())
+    bridge = Bridge(args.url or None, web_view=web_view, shows_desktop=see_through)
     engine = QQmlApplicationEngine()
     engine.addImportPath(str(HERE / "qml"))
     engine.rootContext().setContextProperty("bridge", bridge)
@@ -188,6 +190,14 @@ def main(argv: list[str] | None = None) -> int:
             if not several and not window.isVisible():
                 window.show()
             window.showFullScreen()
+            if see_through:
+                # niri draws black behind a full-screen window, but not behind
+                # a maximized one, which covers the screen as well. Full screen
+                # comes first, because only that can name the screen.
+                window.frameSwapped.connect(
+                    window.showMaximized,
+                    Qt.ConnectionType(Qt.ConnectionType.QueuedConnection.value
+                                      | Qt.ConnectionType.SingleShotConnection.value))
             bridge.set_output(screen.name())
             size = screen.geometry()
             log(f"placed on {screen.name()} {size.width()}x{size.height()}")

@@ -46,7 +46,7 @@ def auto_choice(present: list[str]) -> str | None:
 
 
 def restart_kiosk() -> None:
-    """Restart the kiosk if it runs; it picks its unit only at start.
+    """Restart the kiosk if it runs, for a setting it reads only at start.
 
     `try-restart` leaves a stopped kiosk stopped. EDGE_KIOSK_RESTART=0 skips
     it, which tests and hand-started backends use so they never touch the
@@ -57,7 +57,7 @@ def restart_kiosk() -> None:
     try:
         result = host.run(["systemctl", "--user", "try-restart", KIOSK_UNIT], timeout=10.0)
     except Exception as exc:
-        logger.warning(f"kiosk restart for the new graphics unit failed: {exc}")
+        logger.warning(f"kiosk restart failed: {exc}")
         return
     if result.returncode != 0:
-        logger.warning(f"kiosk restart for the new graphics unit: {result.stderr.strip()}")
+        logger.warning(f"kiosk restart: {result.stderr.strip()}")

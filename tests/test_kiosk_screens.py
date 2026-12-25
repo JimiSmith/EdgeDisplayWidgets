@@ -6,10 +6,12 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "shell" / "qml_kiosk"))
 
-from screens import moved_off, only_screen, pick_screen  # noqa: E402
+from screens import moved_off, only_screen, pick_screen, shows_desktop  # noqa: E402
 
 
 @dataclass
@@ -110,3 +112,15 @@ def test_moved_off_its_output():
     assert moved_off(laptop, "", [laptop, edge]) is None
     assert moved_off(laptop, "DP-2", [laptop]) is None
     assert moved_off(None, "DP-2", [laptop, edge]) is None
+
+
+@pytest.mark.parametrize("appearance, desktop, platform, expected", [
+    ({"show_desktop": True}, "niri", "wayland", True),
+    ({"show_desktop": False}, "niri", "wayland", False),
+    ({}, "niri", "wayland", False),
+    (None, "niri", "wayland", False),
+    ({"show_desktop": True}, "KDE", "wayland", False),
+    ({"show_desktop": True}, "niri", "eglfs", False),    # device mode
+])
+def test_the_desktop_shows_only_on_niri_and_when_asked(appearance, desktop, platform, expected):
+    assert shows_desktop(appearance, desktop, platform) is expected

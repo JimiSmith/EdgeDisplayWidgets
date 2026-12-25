@@ -90,9 +90,11 @@ class Bridge(QObject):
     #: Main.qml turns the view to this index.
     pageRequested = Signal(int)
 
-    def __init__(self, url: str | None = None, web_view: bool = False) -> None:
+    def __init__(self, url: str | None = None, web_view: bool = False,
+                 shows_desktop: bool = False) -> None:
         super().__init__()
         self._web_view = web_view
+        self._shows_desktop = shows_desktop
         self._pages: list[dict] = []
         #: The page in view, as Main.qml last reported it.
         self._page = 0
@@ -588,6 +590,11 @@ class Bridge(QObject):
     def _on_player_finished(self, *_args) -> None:
         self._player = None
         self.videoClosed.emit()
+
+    @Property(bool, constant=True)
+    def showsDesktop(self):
+        """Whether the window is transparent, with the desktop's wallpaper behind the pages."""
+        return self._shows_desktop
 
     @Property(bool, constant=True)
     def webView(self):

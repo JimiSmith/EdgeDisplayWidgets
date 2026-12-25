@@ -59,3 +59,10 @@ def test_endpoint_lists_units(client, monkeypatch):
     test_client, _ = client
     monkeypatch.setattr(gpus, "units", lambda: ["nvidia", "amd"])
     assert test_client.get("/api/system/gpus").json() == {"units": ["nvidia", "amd"], "auto": "amd"}
+
+
+def test_showing_the_desktop_restarts_the_kiosk(client):
+    test_client, restarts = client
+    for value in (True, True, False):
+        test_client.post("/api/settings", json={"appearance": {"show_desktop": value}}).raise_for_status()
+    assert restarts == [1, 1]
