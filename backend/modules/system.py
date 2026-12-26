@@ -4,16 +4,25 @@ from __future__ import annotations
 
 import platform
 import re
+import subprocess
+import sys
 import time
 from typing import Any
 
 import psutil
 
+from .. import host
 from .base import Module, register_module
 
 
 def _read_cpu_model() -> str | None:
     """Return a human-readable CPU name, or ``None`` if not discoverable."""
+    if sys.platform == "darwin":
+        try:
+            brand = host.run(["/usr/sbin/sysctl", "-n", "machdep.cpu.brand_string"], timeout=2.0)
+            return _clean_cpu_model(brand.stdout) or None
+        except (OSError, subprocess.SubprocessError):
+            return None
     try:
         with open("/proc/cpuinfo", encoding="utf-8") as fh:
             for line in fh:

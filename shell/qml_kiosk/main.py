@@ -28,6 +28,7 @@ FONTS_DIR = HERE.parents[1] / "frontend" / "vendor" / "fonts"
 sys.path.insert(0, str(HERE))
 
 import configfile  # noqa: E402
+import macos  # noqa: E402
 from bridge import Bridge  # noqa: E402
 from display import settings as display_settings  # noqa: E402
 from screens import moved_off, only_screen, pick_screen, shows_desktop  # noqa: E402
@@ -35,6 +36,7 @@ from webflags import choose_gpu, hardware_video, has_nvidia, stays_on_card  # no
 
 DEFAULT_WIDTH = 2560
 DEFAULT_HEIGHT = 720
+IS_MACOS = sys.platform == "darwin"
 
 
 #: On Hyprland, how long after its first frame the window is moved to its
@@ -92,7 +94,8 @@ def prepare_web_view(node: str | None) -> bool:
     except ImportError:
         return False
     # Before initialize(): Chromium reads its switches once, at start.
-    hardware_video(os.environ, has_nvidia(), node)
+    if not IS_MACOS:            # the switches are for VA-API
+        hardware_video(os.environ, has_nvidia(), node)
     QtWebEngineQuick.initialize()
     return True
 
@@ -108,7 +111,12 @@ def main(argv: list[str] | None = None) -> int:
     elif has_nvidia() and configured == "auto" and (why := stays_on_card(os.environ)):
         log(f"staying on the NVIDIA card: {why}")
     web_view = prepare_web_view(node)
+    is_macos_kiosk = IS_MACOS and not args.windowed
+    if is_macos_kiosk:
+        macos.prevent_activation(os.environ)
     app = QGuiApplication(sys.argv)
+    if is_macos_kiosk:
+        macos.hide_from_dock()
     app.setApplicationName("edge-dashboard")
     # QSettings needs both names, or the pomodoro state lands in a file called "Unknown".
     app.setOrganizationName("edge-dashboard")
@@ -128,6 +136,8 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     window = engine.rootObjects()[0]
+    if IS_MACOS:
+        macos.keep_visible(window)
     if not args.show_cursor and not args.windowed:
         from PySide6.QtGui import QCursor
         app.setOverrideCursor(QCursor(Qt.CursorShape.BlankCursor))
@@ -148,7 +158,16 @@ def main(argv: list[str] | None = None) -> int:
         # on another screen on purpose meanwhile.
         moving: list[bool] = []
 
+        def announce(screen) -> None:
+            bridge.set_output(screen.name())
+            size = screen.geometry()
+            log(f"placed on {screen.name()} {size.width()}x{size.height()}")
+
         def place(screen) -> None:
+            if IS_MACOS:
+                macos.cover_screen(window, screen)
+                announce(screen)
+                return
             several = len(app.screens()) > 1
             if several and hyprland and not window.isVisible():
                 # Hyprland with the window rule (no_initial_focus) leaves a
@@ -198,14 +217,17 @@ def main(argv: list[str] | None = None) -> int:
                     window.showMaximized,
                     Qt.ConnectionType(Qt.ConnectionType.QueuedConnection.value
                                       | Qt.ConnectionType.SingleShotConnection.value))
-            bridge.set_output(screen.name())
-            size = screen.geometry()
-            log(f"placed on {screen.name()} {size.width()}x{size.height()}")
+            announce(screen)
 
         def wait_windowed() -> None:
             """No matching display. With several connected, the primary one is
             somebody's main monitor, and a fullscreen kiosk would cover it."""
             wanted = args.output or f"{args.width}x{args.height}"
+            if IS_MACOS:
+                # The window would float above everything on the main screen.
+                log(f"no output matching '{wanted}' yet; waiting for it. "
+                    "Set EDGE_OUTPUT to the output name to choose one.")
+                return
             log(f"no output matching '{wanted}' yet; waiting in a window. "
                 "Set EDGE_OUTPUT to the output name to choose one.")
             window.showNormal()
@@ -213,7 +235,7 @@ def main(argv: list[str] | None = None) -> int:
             window.setHeight(args.height // 2)
 
         screen = (pick_screen(app.screens(), args.output, args.width, args.height)
-                  or only_screen(app.screens(), args.output))
+                  or only_screen(app.screens(), args.output, app.platformName()))
         if screen is not None:
             place(screen)
         else:
@@ -259,6 +281,14 @@ def main(argv: list[str] | None = None) -> int:
 
         # Later, once the move is done; a move back on its own needs nothing.
         window.screenChanged.connect(lambda _screen: QTimer.singleShot(0, put_back))
+
+        if IS_MACOS and os.environ.get("EDGE_KIOSK_TOUCH", "1") != "0":
+            from touch_macos import MacTouch
+            mac_touch = MacTouch(window)
+            # The video window is another program, which this window cannot pass touches to.
+            bridge.videoOpened.connect(lambda: mac_touch.pause(True))
+            bridge.videoClosed.connect(lambda: mac_touch.pause(False))
+            mac_touch.start()
 
         # Only on niri, whatever the config says: elsewhere nothing may tell
         # the kiosk that the session is locked (see touch.session_open).

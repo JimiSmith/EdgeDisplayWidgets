@@ -96,6 +96,11 @@ def test_not_a_laptops_own_panel():
         assert only_screen([FakeScreen(name, 1920, 1200)], "") is None
 
 
+def test_not_the_only_screen_of_a_mac():
+    macbook = FakeScreen("Integriertes Retina-Display", 1512, 982, ratio=2)
+    assert only_screen([macbook], "", "cocoa") is None
+
+
 def test_only_with_one_screen_and_no_name():
     edge = FakeScreen("DP-4", 1920, 1080)
     assert only_screen([MAIN, edge], "") is None

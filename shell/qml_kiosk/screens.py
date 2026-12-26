@@ -61,16 +61,17 @@ def is_internal(screen: ScreenLike) -> bool:
     return screen.name().startswith(INTERNAL_PREFIXES)
 
 
-def only_screen(screens: Iterable[ScreenLike], name: str):
+def only_screen(screens: Iterable[ScreenLike], name: str, platform: str = ""):
     """The screen to use when pick_screen() found none, or None.
 
     A machine that drives only one display, with no output name given: that
     display is the Edge, even if it reports neither its size nor its model.
     Not a laptop's own panel, though: a laptop started without the Edge has
-    only that one, and the kiosk would cover it.
+    only that one, and the kiosk would cover it. Never on macOS, which
+    translates the names of its screens, so a built-in one cannot be told.
     """
     screens = list(screens)
-    if name or len(screens) != 1 or is_internal(screens[0]):
+    if platform == "cocoa" or name or len(screens) != 1 or is_internal(screens[0]):
         return None
     return screens[0]
 

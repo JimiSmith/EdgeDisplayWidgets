@@ -8,6 +8,7 @@ container / package-manager directories to keep the list short.
 from __future__ import annotations
 
 import asyncio
+import sys
 from typing import Any, ClassVar
 
 import psutil
@@ -26,8 +27,15 @@ SKIP_FSTYPES = {
 # Mount-path prefixes that almost always carry transient / per-app mounts.
 SKIP_MOUNT_PREFIXES = (
     "/snap", "/var/lib/docker", "/var/lib/containers", "/var/lib/flatpak",
-    "/run", "/proc", "/sys", "/dev",
+    "/run", "/proc", "/sys", "/dev", "/System/Volumes",
 )
+
+#: The volume with the user's files on macOS. `/` is a small read-only volume on the same disk.
+MACOS_DATA_VOLUME = "/System/Volumes/Data"
+
+
+def _usage_path(mountpoint: str) -> str:
+    return MACOS_DATA_VOLUME if sys.platform == "darwin" and mountpoint == "/" else mountpoint
 
 
 @register_module
@@ -86,7 +94,7 @@ class DiskUsageModule(Module):
             if part.device and part.device in seen_devices:
                 continue
             try:
-                usage = psutil.disk_usage(part.mountpoint)
+                usage = psutil.disk_usage(_usage_path(part.mountpoint))
             except (OSError, PermissionError):
                 continue
             if usage.total < min_bytes:

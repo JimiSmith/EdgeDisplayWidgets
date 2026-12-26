@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import pytest
 
+from backend.modules import disk_usage
 from backend.modules.base import clear_registry, register_module
 from backend.modules.disk_usage import DiskUsageModule
 
@@ -65,3 +68,21 @@ async def test_disk_usage_mount_allowlist(tmp_path):
     await mod.setup()
     data = await mod.poll()
     assert [d["mountpoint"] for d in data["disks"]] == ["/"]
+
+
+@pytest.mark.asyncio
+async def test_macos_reports_one_row_per_disk_with_the_usage_of_the_data_volume(monkeypatch):
+    partitions = [
+        SimpleNamespace(mountpoint=mountpoint, device=f"/dev/{number}", fstype="apfs")
+        for number, mountpoint in enumerate(
+            ["/", "/System/Volumes/Data", "/System/Volumes/Preboot", "/Volumes/Backup"])
+    ]
+    used_by_path = {"/System/Volumes/Data": 90, "/Volumes/Backup": 10}
+    monkeypatch.setattr(disk_usage.sys, "platform", "darwin")
+    monkeypatch.setattr(disk_usage.psutil, "disk_partitions", lambda all: partitions)
+    monkeypatch.setattr(disk_usage.psutil, "disk_usage", lambda path: SimpleNamespace(
+        total=100, used=used_by_path[path], free=100 - used_by_path[path],
+        percent=used_by_path[path]))
+    data = await DiskUsageModule({"min_size_gb": 0}).poll()
+    assert [(d["mountpoint"], d["percent"]) for d in data["disks"]] == [
+        ("/", 90), ("/Volumes/Backup", 10)]

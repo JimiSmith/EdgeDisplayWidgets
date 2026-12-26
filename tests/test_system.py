@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import asyncio
+from types import SimpleNamespace
 
 import pytest
 
+from backend.modules import system
 from backend.modules.base import clear_registry, register_module
 from backend.modules.system import SystemModule
 
@@ -75,3 +77,10 @@ async def test_system_disk_path_is_configurable(tmp_path):
     assert data["disk"] is not None
     assert data["disk"]["path"] == str(tmp_path)
     assert data["disk"]["total"] > 0
+
+
+def test_cpu_model_on_macos_is_the_brand_string(monkeypatch):
+    monkeypatch.setattr(system.sys, "platform", "darwin")
+    monkeypatch.setattr(system.host, "run",
+                        lambda command, timeout: SimpleNamespace(stdout="Apple M1 Pro\n"))
+    assert system._read_cpu_model() == "Apple M1 Pro"
