@@ -91,8 +91,9 @@ def moved_off(current: ScreenLike | None, target: str, screens: Iterable[ScreenL
 def shows_desktop(appearance: object, desktop: str, platform: str) -> bool:
     """Whether the window lets the desktop's wallpaper through.
 
-    Only on niri, and not in device mode, where the kiosk draws on the panel
-    without a desktop.
+    Only on niri and macOS, and not in device mode, where the kiosk draws on
+    the panel without a desktop.
     """
     return (isinstance(appearance, dict) and appearance.get("show_desktop") is True
-            and "niri" in desktop.lower() and platform.startswith("wayland"))
+            and (platform == "cocoa"
+                 or ("niri" in desktop.lower() and platform.startswith("wayland"))))

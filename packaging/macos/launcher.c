@@ -1,5 +1,5 @@
-// Starts the kiosk as a child of Edge Dash.app, so macOS gives permissions to the app and not to
-// Python or a terminal. The program and its arguments are fixed when the app is built, because
+// Starts a part of Edge Dash as the child of an app, so macOS gives permissions to that app and not
+// to Python or a terminal. The program and its arguments are fixed when the app is built, because
 // everything that runs below this process shares the permissions.
 
 #include <signal.h>
@@ -50,11 +50,11 @@ int main(void) {
     posix_spawnattr_setflags(&attributes, POSIX_SPAWN_SETSIGMASK);
     posix_spawnattr_setsigmask(&attributes, &previous);
 
-    char *arguments[] = {KIOSK_PYTHON, "-I", "-u", KIOSK_MAIN, NULL};
+    char *arguments[] = {LAUNCHER_PYTHON, "-I", "-u", LAUNCHER_TARGET, NULL};
     pid_t child;
-    int error = posix_spawn(&child, KIOSK_PYTHON, NULL, &attributes, arguments, environment);
+    int error = posix_spawn(&child, LAUNCHER_PYTHON, NULL, &attributes, arguments, environment);
     if (error) {
-        fprintf(stderr, "Edge Dash: cannot start %s: %s\n", KIOSK_PYTHON, strerror(error));
+        fprintf(stderr, "Edge Dash: cannot start %s: %s\n", LAUNCHER_PYTHON, strerror(error));
         return 1;
     }
     kiosk_pid = child;

@@ -126,6 +126,8 @@ def test_moved_off_its_output():
     (None, "niri", "wayland", False),
     ({"show_desktop": True}, "KDE", "wayland", False),
     ({"show_desktop": True}, "niri", "eglfs", False),    # device mode
+    ({"show_desktop": True}, "", "cocoa", True),
+    ({"show_desktop": False}, "", "cocoa", False),
 ])
-def test_the_desktop_shows_only_on_niri_and_when_asked(appearance, desktop, platform, expected):
+def test_the_desktop_shows_only_where_supported_and_when_asked(appearance, desktop, platform, expected):
     assert shows_desktop(appearance, desktop, platform) is expected

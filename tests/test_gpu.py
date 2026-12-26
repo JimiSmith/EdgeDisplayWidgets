@@ -65,6 +65,7 @@ def amd_card(drm: Path, card: str, slot: str, device_id: str, *, dedicated: bool
 
 @pytest.fixture
 def drm(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    monkeypatch.setattr(sys, "platform", "linux")
     root = tmp_path / "drm"
     ids = tmp_path / "pci.ids"
     ids.write_text(PCI_IDS)
