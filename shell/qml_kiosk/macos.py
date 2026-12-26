@@ -55,8 +55,6 @@ def cover_screen(window, screen) -> None:
     window.show()
     native_window = _send(int(window.winId()), b"window", returns=ctypes.c_void_p)
     _send(native_window, b"setLevel:", STATUS_WINDOW_LEVEL)
-    # A see-through window would get a shadow around every tile.
-    _send(native_window, b"setHasShadow:", 0)
     _send(native_window, b"setCollectionBehavior:", ON_EVERY_SPACE)
 
 
