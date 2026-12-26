@@ -157,6 +157,11 @@ const MACOS_BUILD: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../build/maco
 #[cfg(target_os = "macos")]
 const BACKEND_AGENT: &str = "app.labratox.edgedashboard.backend";
 
+/// How the login item starts this program: the dashboard and the icon, without the window.
+/// `backend/autostart.py` writes the item.
+#[cfg(target_os = "macos")]
+const BACKGROUND_ARGUMENT: &str = "--background";
+
 /// Start the dashboard on a Mac: the backend as a launchd job, the kiosk as its own app.
 ///
 /// The two are separate because the app holds the Input Monitoring permission, which plugins in
@@ -176,7 +181,11 @@ fn start_dashboard() -> Result<(), String> {
         std::process::Command::new("launchctl")
             .args(["kickstart", &format!("{domain}/{BACKEND_AGENT}")]),
     )?;
-    run_to_end(std::process::Command::new("open").arg("-g").arg(build.join("Edge Dash.app")))
+    run_to_end(
+        std::process::Command::new("open")
+            .arg("-g")
+            .arg(build.join("Edge Dash.app")),
+    )
 }
 
 /// Stop what `start_dashboard` started, the display first so it shows no waiting screen.
@@ -184,9 +193,15 @@ fn start_dashboard() -> Result<(), String> {
 fn stop_dashboard() -> Result<(), String> {
     let kiosk = find_macos_build()?.join("Edge Dash.app/Contents/MacOS/edge-dash");
     // Both fail when the part does not run, which is what this is for.
-    let _ = std::process::Command::new("pkill").arg("-f").arg(kiosk).output();
+    let _ = std::process::Command::new("pkill")
+        .arg("-f")
+        .arg(kiosk)
+        .output();
     let _ = std::process::Command::new("launchctl")
-        .args(["bootout", &format!("{}/{BACKEND_AGENT}", get_launchd_domain()?)])
+        .args([
+            "bootout",
+            &format!("{}/{BACKEND_AGENT}", get_launchd_domain()?),
+        ])
         .output();
     Ok(())
 }
@@ -201,7 +216,9 @@ fn get_launchd_domain() -> Result<String, String> {
     use std::os::unix::fs::MetadataExt;
 
     let home = std::env::var_os("HOME").ok_or("HOME is not set")?;
-    let user_id = std::fs::metadata(home).map_err(|error| error.to_string())?.uid();
+    let user_id = std::fs::metadata(home)
+        .map_err(|error| error.to_string())?
+        .uid();
     Ok(format!("gui/{user_id}"))
 }
 
@@ -214,7 +231,10 @@ fn run_to_end(command: &mut std::process::Command) -> Result<(), String> {
     if output.status.success() {
         return Ok(());
     }
-    Err(format!("{program}: {}", String::from_utf8_lossy(&output.stderr).trim()))
+    Err(format!(
+        "{program}: {}",
+        String::from_utf8_lossy(&output.stderr).trim()
+    ))
 }
 
 #[cfg(target_os = "macos")]
@@ -292,10 +312,26 @@ pub fn run() {
                 )?;
             }
             #[cfg(target_os = "macos")]
-            menu_bar::add_menus(app.handle())?;
+            {
+                menu_bar::add_menus(app.handle())?;
+                if std::env::args().any(|argument| argument == BACKGROUND_ARGUMENT) {
+                    menu_bar::hide_window(app.handle());
+                    std::thread::spawn(|| {
+                        if let Err(error) = start_dashboard() {
+                            eprintln!("could not start the dashboard: {error}");
+                        }
+                    });
+                } else {
+                    menu_bar::show_window(app.handle());
+                }
+            }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![start_dashboard, open_url, read_dropped_file])
+        .invoke_handler(tauri::generate_handler![
+            start_dashboard,
+            open_url,
+            read_dropped_file
+        ])
         .build(tauri::generate_context!())
         .expect("could not start the settings window")
         .run(|_app, _event| {

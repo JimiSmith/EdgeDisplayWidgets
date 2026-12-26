@@ -12,7 +12,8 @@
         "resizable": true,
         "fullscreen": false,
         "theme": "Dark",
-        "dragDropEnabled": false
+        "dragDropEnabled": false,
+        "visible": false
       }
     ]
   },

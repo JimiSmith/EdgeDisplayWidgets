@@ -7,7 +7,7 @@ import sys
 
 import pytest
 
-from backend import macos
+from backend import autostart, macos
 from backend.modules import gpu, sensors
 
 
@@ -52,3 +52,26 @@ async def test_sensors_module_reads_this_mac():
     answer = await module.poll()
     assert answer["available"] is True
     assert all(1 <= reading["temp_c"] <= 130 for reading in answer["readings"])
+
+
+@pytest.fixture
+def mac_home(monkeypatch, tmp_path):
+    monkeypatch.setattr(autostart.sys, "platform", "darwin")
+    monkeypatch.setattr(autostart, "MACOS_APP", tmp_path / "EdgeDash.app")
+    monkeypatch.setattr(autostart, "MACOS_AGENT", tmp_path / "LaunchAgents" / "login.plist")
+    return tmp_path
+
+
+def test_autostart_writes_and_removes_the_login_item(mac_home):
+    (mac_home / "EdgeDash.app").mkdir()
+    assert autostart.status().enabled is False
+    assert autostart.set_enabled(True).enabled is True
+    item = plistlib.loads((mac_home / "LaunchAgents" / "login.plist").read_bytes())
+    assert item["ProgramArguments"][1:] == ["--background"]
+    assert autostart.set_enabled(False).enabled is False
+
+
+def test_autostart_needs_the_installed_app(mac_home):
+    assert autostart.status().supported is False
+    with pytest.raises(autostart.AutostartUnavailable):
+        autostart.set_enabled(True)

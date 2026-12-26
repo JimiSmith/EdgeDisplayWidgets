@@ -50,6 +50,7 @@ a frame even when the value repeats.
   installation is checked on Ubuntu 22.04 and 24.04, Debian 13, Fedora 43,
   Bazzite and Arch; other distributions should run as well.
 - Wayland or X11. The kiosk window finds its display by itself.
+- **macOS**, built from the repository, see [macOS](#macos).
 
 ### Hard dependencies
 
@@ -379,6 +380,40 @@ with `/usr/bin/python3` or the Python in `.venv-kiosk`, then
 `systemctl --user daemon-reload` and enable them. The kiosk unit deliberately
 does not use the backend's virtualenv.
 
+## macOS
+
+Developed on an M1 Pro. There is no finished download, so `uv`, Node, Rust and
+the Xcode command line tools have to be there:
+
+```bash
+./scripts/macos-install.sh
+open ~/Applications/EdgeDash.app
+```
+
+The first start asks for up to two permissions:
+
+| App | Permission | Why |
+|---|---|---|
+| Edge Dash | Input Monitoring | macOS does not support the Edge's touchscreen, so the kiosk reads it itself |
+| Edge Dash Backend | Local Network | widgets that talk to devices at home |
+
+They are two apps because plugins run in the backend, and Input Monitoring
+would let them read the keyboard. After allowing it, use **Quit dashboard** in
+the menu bar and open the app again.
+
+- **The icon in the menu bar** opens the settings window. Closing the window or
+  Cmd+Q leaves the icon there. **Quit dashboard** stops the display and the
+  backend as well.
+- **Autostart** under System writes a launch agent that opens the settings
+  window hidden, which then starts the backend and the kiosk.
+- **The checkout has to stay where it is**, the apps run from it. To update,
+  pull and run the script again.
+- **The backend's log** is `~/Library/Logs/edge-dashboard.log`.
+
+What does not work: the media widget, more than one finger at a time, device
+mode, and the desktop's wallpaper through a transparent window. A theme can
+bring the wallpaper instead, see [Writing a theme](themes.md).
+
 ## Kiosk display setup
 
 The kiosk window picks its output itself, in this order:
@@ -515,6 +550,8 @@ scripts/
   install.sh          The installer, does everything below as well
   fetch-settings-window.sh  Downloads the finished settings window
   install-desktop.sh  Icon and menu entry for the settings window
+  macos-install.sh    The installer for a Mac
+  macos-app.sh        Builds the kiosk and the backend as Mac apps
   window-rule.sh      Keeps the kiosk out of the task list, per compositor
   make-icon.py        Renders every icon file from backend/brand.py
 docs/

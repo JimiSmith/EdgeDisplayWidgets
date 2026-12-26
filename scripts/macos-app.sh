@@ -6,7 +6,7 @@
 #   ….backend.plist        the launchd job that runs the backend
 #
 # Two apps, because plugins run in the backend and must not read the keyboard.
-# Neither starts at login.
+# The settings window starts both, also at login.
 set -euo pipefail
 
 project="$(cd "$(dirname "$0")/.." && pwd)"

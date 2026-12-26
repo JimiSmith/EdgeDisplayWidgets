@@ -19,6 +19,12 @@ from backend import autostart, brand, tray
 # ---------------------------------------------------------------- the icon
 
 
+@pytest.fixture(autouse=True)
+def _on_linux(monkeypatch):
+    monkeypatch.setattr(autostart.sys, "platform", "linux")
+
+
+
 @pytest.mark.parametrize("size", [16, 22, 24, 48, 128])
 def test_icon_has_the_requested_size_and_alpha(size: int):
     image = brand.icon_image(size)

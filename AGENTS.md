@@ -1,7 +1,7 @@
 # Notes for coding assistants
 
 Edge Dash is a dashboard for the Corsair Xeneon Edge, a 2560 × 720 touch
-display, on Linux. Three processes:
+display, on Linux and, built from the repository, on macOS. Three processes:
 
 | Part | Where | Runs as |
 |---|---|---|
