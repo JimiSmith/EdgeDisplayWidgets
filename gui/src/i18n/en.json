@@ -27,6 +27,7 @@
   "common.retry": "Try again",
   "common.cancel": "Cancel",
   "common.delete": "Delete",
+  "common.discard": "Discard",
   "common.add": "Add",
   "common.remove": "Remove",
   "common.close": "Close",

@@ -508,6 +508,8 @@ textarea:disabled {
   height: 34px;
   border-radius: 6px;
   border: 1px solid var(--border);
+  /* A frame would keep the click from the tile around it. */
+  pointer-events: none;
 }
 
 /* Own wallpapers on the theme page */
@@ -2205,6 +2207,25 @@ input[type="checkbox"]:disabled {
   max-height: 100%;
   min-height: 0;
   box-shadow: 0 24px 60px #000000aa;
+}
+
+.confirm-dialog {
+  margin: auto;
+  width: min(420px, calc(100vw - 48px));
+  padding: 16px;
+  color: inherit;
+  background: var(--bg-raised);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 24px 60px #000000aa;
+}
+
+.confirm-dialog::backdrop {
+  background: #000000bb;
+}
+
+.confirm-dialog p {
+  margin: 0 0 16px;
 }
 
 .modal-head {

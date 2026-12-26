@@ -10,6 +10,7 @@ import {
   pinEdgeOn,
   pinThickness,
 } from "../lib/gridTracks";
+import { askConfirm } from "../lib/askConfirm";
 import { pick } from "../lib/localized";
 import { useDraft } from "../lib/useDraft";
 import { useStore } from "../store";
@@ -346,9 +347,12 @@ export function LayoutView() {
             type="button"
             disabled={draft.length <= 1}
             title={draft.length <= 1 ? t("layout.last_page") : undefined}
-            onClick={() => {
-              if (!confirm(t("layout.delete_page_confirm", { name: page.title || page.id })))
-                return;
+            onClick={async () => {
+              const answer = await askConfirm(
+                t("layout.delete_page_confirm", { name: page.title || page.id }),
+                { accept: t("common.delete"), reject: t("common.cancel") },
+              );
+              if (answer !== "accepted") return;
               change((pages) => pages.filter((_, i) => i !== pageIndex));
               setPageIndex(Math.max(0, pageIndex - 1));
               setSelected(null);

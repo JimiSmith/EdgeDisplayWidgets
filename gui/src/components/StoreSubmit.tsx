@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { api } from "../api/client";
+import { askConfirm } from "../lib/askConfirm";
 import { useDropZone } from "../lib/dropZone";
 import type { StoreMine, StoreUploadResult, StoreUser } from "../types";
 import { Modal } from "./Modal";
@@ -99,7 +100,11 @@ export function StoreSubmit({ user, onClose }: { user: StoreUser | null; onClose
       version.status === "approved"
         ? t("submit.withdraw_confirm", { name: plugin.name, version: version.version })
         : t("submit.delete_confirm", { name: plugin.name, version: version.version });
-    if (!window.confirm(question)) return;
+    const answer = await askConfirm(question, {
+      accept: t(version.status === "approved" ? "submit.withdraw" : "submit.delete"),
+      reject: t("common.cancel"),
+    });
+    if (answer !== "accepted") return;
 
     setError("");
     try {
