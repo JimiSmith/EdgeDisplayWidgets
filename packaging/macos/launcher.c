@@ -50,7 +50,7 @@ int main(void) {
     posix_spawnattr_setflags(&attributes, POSIX_SPAWN_SETSIGMASK);
     posix_spawnattr_setsigmask(&attributes, &previous);
 
-    char *arguments[] = {LAUNCHER_PYTHON, "-I", "-u", LAUNCHER_TARGET, NULL};
+    char *arguments[] = {LAUNCHER_PYTHON, "-I", "-B", "-u", LAUNCHER_TARGET, NULL};
     pid_t child;
     int error = posix_spawn(&child, LAUNCHER_PYTHON, NULL, &attributes, arguments, environment);
     if (error) {

@@ -4,8 +4,8 @@
 
 ### New
 
-- **The dashboard runs on a Mac.** `scripts/macos-install.sh` builds it from
-  the repository, with touch on the Edge, the graphics unit, temperatures, an
+- **The dashboard runs on a Mac.** `scripts/macos-install.sh` builds one app
+  from the repository, with touch on the Edge, the graphics unit, temperatures, an
   icon in the menu bar and a start at login. The setup guide names what does
   not work there.
 - **Taps on the Edge that leave the desktop alone, for niri.** With the switch

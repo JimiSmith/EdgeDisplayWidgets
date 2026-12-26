@@ -406,9 +406,14 @@ the menu bar and open the app again.
   backend as well.
 - **Autostart** under System writes a launch agent that opens the settings
   window hidden, which then starts the backend and the kiosk.
-- **The checkout has to stay where it is**, the apps run from it. To update,
+- **The app holds everything it needs**, with a Python of its own, and has to
+  stay in `~/Applications`. The checkout is only there to build it. To update,
   pull and run the script again.
-- **The backend's log** is `~/Library/Logs/edge-dashboard.log`.
+- **The settings** are in `~/.config/edge-dashboard/config.yaml`, the backend's
+  log is `~/Library/Logs/edge-dashboard.log`.
+- **Videos from YouTube** and store widgets that show a web page need Qt's web
+  engine. It would more than double the app's 230 MB, so it is only there after
+  `./scripts/macos-install.sh --with-web`.
 
 What does not work: the media widget, more than one finger at a time, device
 mode, and the desktop's wallpaper through a transparent window. A theme can
@@ -551,7 +556,7 @@ scripts/
   fetch-settings-window.sh  Downloads the finished settings window
   install-desktop.sh  Icon and menu entry for the settings window
   macos-install.sh    The installer for a Mac
-  macos-app.sh        Builds the kiosk and the backend as Mac apps
+  macos-trim-qt.py    Takes the unused parts of Qt out of the Mac app
   window-rule.sh      Keeps the kiosk out of the task list, per compositor
   make-icon.py        Renders every icon file from backend/brand.py
 docs/

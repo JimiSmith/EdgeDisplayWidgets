@@ -392,9 +392,15 @@ Menüleiste **Dashboard beenden** wählen und das Programm neu öffnen.
   stoppt auch die Anzeige und das Backend.
 - **Der Autostart** unter System schreibt einen Launch Agent, der das
   Einstellungsfenster verborgen öffnet. Das startet dann Backend und Kiosk.
-- **Das Projektverzeichnis muss bleiben, wo es ist**, die Programme laufen
-  daraus. Zum Aktualisieren `git pull` und das Skript noch einmal starten.
-- **Das Log des Backends** ist `~/Library/Logs/edge-dashboard.log`.
+- **Das Programm enthält alles, was es braucht**, auch ein eigenes Python, und
+  muss in `~/Applications` bleiben. Das Projektverzeichnis dient nur zum Bauen.
+  Zum Aktualisieren `git pull` und das Skript noch einmal starten.
+- **Die Einstellungen** liegen in `~/.config/edge-dashboard/config.yaml`, das
+  Log des Backends ist `~/Library/Logs/edge-dashboard.log`.
+- **Videos von YouTube** und Store-Widgets, die eine Webseite zeigen, brauchen
+  die Web-Engine von Qt. Sie würde die 230 MB des Programms mehr als
+  verdoppeln und ist deshalb nur nach `./scripts/macos-install.sh --with-web`
+  dabei.
 
 Was nicht geht: das Medien-Widget, mehr als ein Finger zugleich, der
 Gerätemodus und das Hintergrundbild des Desktops durch ein durchsichtiges
@@ -543,7 +549,7 @@ scripts/
   fetch-settings-window.sh  Lädt das fertige Einstellungsfenster
   install-desktop.sh  Symbol und Menüeintrag des Einstellungsfensters
   macos-install.sh    Der Installer für einen Mac
-  macos-app.sh        Baut Kiosk und Backend als Mac-Programme
+  macos-trim-qt.py    Nimmt unbenutzte Teile von Qt aus dem Mac-Programm
   window-rule.sh      Hält den Kiosk aus der Fensterliste, je Compositor
   make-icon.py        Zeichnet alle Symboldateien aus backend/brand.py
 docs/

@@ -8,6 +8,8 @@
 
 use std::collections::HashSet;
 use std::io::Read;
+#[cfg(target_os = "macos")]
+use std::path::Path;
 use std::path::PathBuf;
 use std::sync::Mutex;
 
@@ -151,9 +153,6 @@ fn start_dashboard() -> Result<(), String> {
     })
 }
 
-/// Where `scripts/macos-app.sh` of this checkout puts what `start_dashboard` starts.
-#[cfg(target_os = "macos")]
-const MACOS_BUILD: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../build/macos");
 #[cfg(target_os = "macos")]
 const BACKEND_AGENT: &str = "app.labratox.edgedashboard.backend";
 
@@ -169,13 +168,13 @@ const BACKGROUND_ARGUMENT: &str = "--background";
 #[cfg(target_os = "macos")]
 #[tauri::command(async)]
 fn start_dashboard() -> Result<(), String> {
-    let build = find_macos_build()?;
+    let contents = find_bundle_contents()?;
     let domain = get_launchd_domain()?;
 
     // Fails when the job is already loaded. kickstart reports every other problem.
     let _ = std::process::Command::new("launchctl")
         .args(["bootstrap", &domain])
-        .arg(build.join(format!("{BACKEND_AGENT}.plist")))
+        .arg(contents.join(format!("Resources/{BACKEND_AGENT}.plist")))
         .output();
     run_to_end(
         std::process::Command::new("launchctl")
@@ -184,14 +183,14 @@ fn start_dashboard() -> Result<(), String> {
     run_to_end(
         std::process::Command::new("open")
             .arg("-g")
-            .arg(build.join("Edge Dash.app")),
+            .arg(contents.join("Helpers/Edge Dash.app")),
     )
 }
 
 /// Stop what `start_dashboard` started, the display first so it shows no waiting screen.
 #[cfg(target_os = "macos")]
 fn stop_dashboard() -> Result<(), String> {
-    let kiosk = find_macos_build()?.join("Edge Dash.app/Contents/MacOS/edge-dash");
+    let kiosk = find_bundle_contents()?.join("Helpers/Edge Dash.app/Contents/MacOS/edge-dash");
     // Both fail when the part does not run, which is what this is for.
     let _ = std::process::Command::new("pkill")
         .arg("-f")
@@ -207,8 +206,16 @@ fn stop_dashboard() -> Result<(), String> {
 }
 
 #[cfg(target_os = "macos")]
-fn find_macos_build() -> Result<PathBuf, String> {
-    std::fs::canonicalize(MACOS_BUILD).map_err(|_| "run scripts/macos-app.sh first".to_string())
+fn find_bundle_contents() -> Result<PathBuf, String> {
+    let program = std::env::current_exe().map_err(|error| error.to_string())?;
+    program
+        .ancestors()
+        .nth(2)
+        .filter(|contents| contents.join("Helpers").is_dir())
+        .map(Path::to_path_buf)
+        .ok_or_else(|| {
+            "this build has no dashboard in it, run scripts/macos-install.sh".to_string()
+        })
 }
 
 #[cfg(target_os = "macos")]
