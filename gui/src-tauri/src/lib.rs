@@ -13,6 +13,9 @@ use std::sync::Mutex;
 
 use tauri::{DragDropEvent, Manager};
 
+#[cfg(target_os = "macos")]
+mod menu_bar;
+
 /// Largest file that can be dropped into the window. Plugin archives are
 /// small; the limit only keeps a video dragged in by mistake from ending up
 /// in memory whole. The same 64 MB the store accepts.
@@ -161,13 +164,8 @@ const BACKEND_AGENT: &str = "app.labratox.edgedashboard.backend";
 #[cfg(target_os = "macos")]
 #[tauri::command(async)]
 fn start_dashboard() -> Result<(), String> {
-    use std::os::unix::fs::MetadataExt;
-
-    let build = std::fs::canonicalize(MACOS_BUILD)
-        .map_err(|_| "run scripts/macos-app.sh first".to_string())?;
-    let home = std::env::var_os("HOME").ok_or("HOME is not set")?;
-    let user_id = std::fs::metadata(home).map_err(|error| error.to_string())?.uid();
-    let domain = format!("gui/{user_id}");
+    let build = find_macos_build()?;
+    let domain = get_launchd_domain()?;
 
     // Fails when the job is already loaded. kickstart reports every other problem.
     let _ = std::process::Command::new("launchctl")
@@ -179,6 +177,32 @@ fn start_dashboard() -> Result<(), String> {
             .args(["kickstart", &format!("{domain}/{BACKEND_AGENT}")]),
     )?;
     run_to_end(std::process::Command::new("open").arg("-g").arg(build.join("Edge Dash.app")))
+}
+
+/// Stop what `start_dashboard` started, the display first so it shows no waiting screen.
+#[cfg(target_os = "macos")]
+fn stop_dashboard() -> Result<(), String> {
+    let kiosk = find_macos_build()?.join("Edge Dash.app/Contents/MacOS/edge-dash");
+    // Both fail when the part does not run, which is what this is for.
+    let _ = std::process::Command::new("pkill").arg("-f").arg(kiosk).output();
+    let _ = std::process::Command::new("launchctl")
+        .args(["bootout", &format!("{}/{BACKEND_AGENT}", get_launchd_domain()?)])
+        .output();
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+fn find_macos_build() -> Result<PathBuf, String> {
+    std::fs::canonicalize(MACOS_BUILD).map_err(|_| "run scripts/macos-app.sh first".to_string())
+}
+
+#[cfg(target_os = "macos")]
+fn get_launchd_domain() -> Result<String, String> {
+    use std::os::unix::fs::MetadataExt;
+
+    let home = std::env::var_os("HOME").ok_or("HOME is not set")?;
+    let user_id = std::fs::metadata(home).map_err(|error| error.to_string())?.uid();
+    Ok(format!("gui/{user_id}"))
 }
 
 #[cfg(target_os = "macos")]
@@ -231,6 +255,11 @@ pub fn run() {
             if let tauri::WindowEvent::DragDrop(drop) = event {
                 remember_dropped(window.app_handle(), drop);
             }
+            #[cfg(target_os = "macos")]
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                api.prevent_close();
+                menu_bar::hide_window(window.app_handle());
+            }
         })
         .on_webview_event(|webview, event| {
             if let tauri::WebviewEvent::DragDrop(drop) = event {
@@ -242,6 +271,9 @@ pub fn run() {
         // stack up another window. The second process hands its argv to the
         // first one and exits; the first one shows itself instead.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            #[cfg(target_os = "macos")]
+            menu_bar::show_window(app);
+            #[cfg(not(target_os = "macos"))]
             if let Some(window) = app.get_webview_window("main") {
                 // `show` before `unminimize`: a window closed to the tray is
                 // hidden, not minimised, and unminimising a hidden window
@@ -259,9 +291,18 @@ pub fn run() {
                         .build(),
                 )?;
             }
+            #[cfg(target_os = "macos")]
+            menu_bar::add_menus(app.handle())?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![start_dashboard, open_url, read_dropped_file])
-        .run(tauri::generate_context!())
-        .expect("could not start the settings window");
+        .build(tauri::generate_context!())
+        .expect("could not start the settings window")
+        .run(|_app, _event| {
+            // Opened again, from Finder, Spotlight or the Dock, while it runs.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { .. } = _event {
+                menu_bar::show_window(_app);
+            }
+        });
 }
