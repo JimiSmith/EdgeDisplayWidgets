@@ -12,6 +12,7 @@ import type {
   ThemeMeta,
   WidgetMeta,
 } from "../types";
+import { askConfirm } from "../lib/askConfirm";
 import { pick } from "../lib/localized";
 import { Icon } from "./Icon";
 import { Modal } from "./Modal";
@@ -637,7 +638,11 @@ function WidgetCard({
   };
 
   const remove = async () => {
-    if (!window.confirm(t("widgets.remove_confirm", { name }))) return;
+    const answer = await askConfirm(t("widgets.remove_confirm", { name }), {
+      accept: t("common.remove"),
+      reject: t("common.cancel"),
+    });
+    if (answer !== "accepted") return;
     setError("");
     try {
       await api.uninstall(id);
@@ -757,8 +762,14 @@ function ModuleSettingsDialog({
   const { dirty, state, error, save } = form;
 
   const close = async () => {
-    if (dirty && window.confirm(t("widgets.save_on_close"))) {
-      if (!(await save())) return;
+    if (dirty) {
+      const answer = await askConfirm(
+        t("widgets.save_on_close"),
+        { accept: t("common.save"), reject: t("common.discard") },
+        "primary",
+      );
+      if (answer === "dismissed") return;
+      if (answer === "accepted" && !(await save())) return;
     }
     onClose();
   };
@@ -818,7 +829,11 @@ function ThemeCard({
   const name = themeLabel(id, meta.name);
 
   const remove = async () => {
-    if (!window.confirm(t("widgets.remove_theme_confirm", { name }))) return;
+    const answer = await askConfirm(t("widgets.remove_theme_confirm", { name }), {
+      accept: t("common.remove"),
+      reject: t("common.cancel"),
+    });
+    if (answer !== "accepted") return;
     setError("");
     try {
       await api.uninstall(id);

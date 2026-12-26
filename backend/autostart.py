@@ -17,14 +17,19 @@ mid-response. The switch governs the *next* login, nothing else.
 Both units are switched together. Splitting them would offer a state (data
 collection without a display) that nobody asked for, and the kiosk without
 the backend only ever shows its waiting screen.
+
+On a Mac the switch writes a launch agent instead. It starts the settings
+window hidden, which then starts the backend and the kiosk.
 """
 
 from __future__ import annotations
 
 import contextlib
 import os
+import plistlib
 import shutil
 import subprocess
+import sys
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -57,6 +62,11 @@ SESSION_VARS = "DISPLAY WAYLAND_DISPLAY XAUTHORITY XDG_CURRENT_DESKTOP XDG_SESSI
 UNITS = ("edge-dashboard.service", "edge-kiosk.service")
 
 COMMAND_TIMEOUT_S = 5.0
+
+#: Where `scripts/macos-install.sh` puts the settings window.
+MACOS_APP = Path.home() / "Applications" / "EdgeDash.app"
+MACOS_AGENT_LABEL = "app.labratox.edgedashboard.login"
+MACOS_AGENT = Path.home() / "Library" / "LaunchAgents" / f"{MACOS_AGENT_LABEL}.plist"
 
 
 class AutostartUnavailable(RuntimeError):
@@ -94,6 +104,9 @@ def _installed() -> list[str]:
 
 def status() -> AutostartStatus:
     """Return the current autostart state without changing anything."""
+    if sys.platform == "darwin":
+        return _macos_status()
+
     installed = _installed()
     reason = _unsupported_reason()
     if reason is not None:
@@ -120,6 +133,9 @@ def status() -> AutostartStatus:
 
 def set_enabled(enabled: bool) -> AutostartStatus:
     """Switches the autostart and returns the new state."""
+    if sys.platform == "darwin":
+        return _set_enabled_on_macos(enabled)
+
     reason = _unsupported_reason()
     if reason is not None:
         raise AutostartUnavailable(reason)
@@ -154,6 +170,31 @@ def set_enabled(enabled: bool) -> AutostartStatus:
 # --------------------------------------------------------------------------
 # Internal
 # --------------------------------------------------------------------------
+
+
+def _macos_status() -> AutostartStatus:
+    if not MACOS_APP.is_dir():
+        return AutostartStatus(
+            supported=False, enabled=False, units=[],
+            reason=f"{MACOS_APP} is missing, run scripts/macos-install.sh")
+    return AutostartStatus(supported=True, enabled=MACOS_AGENT.is_file(), units=[MACOS_APP.name])
+
+
+def _set_enabled_on_macos(enabled: bool) -> AutostartStatus:
+    """Only the file: launchd reads the folder at login, and what runs now stays as it is."""
+    state = _macos_status()
+    if state.reason is not None:
+        raise AutostartUnavailable(state.reason)
+    if enabled:
+        MACOS_AGENT.parent.mkdir(parents=True, exist_ok=True)
+        MACOS_AGENT.write_bytes(plistlib.dumps({
+            "Label": MACOS_AGENT_LABEL,
+            "ProgramArguments": [str(MACOS_APP / "Contents" / "MacOS" / "edgedash"), "--background"],
+            "RunAtLoad": True,
+        }))
+    else:
+        MACOS_AGENT.unlink(missing_ok=True)
+    return _macos_status()
 
 
 def _systemctl(*args: str) -> subprocess.CompletedProcess[str]:

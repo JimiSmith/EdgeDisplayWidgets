@@ -10,11 +10,13 @@ from __future__ import annotations
 
 import asyncio
 import re
+import sys
 from pathlib import Path
 from typing import Any
 
 from loguru import logger
 
+from .. import macos
 from .base import Module, register_module
 
 # Chips we never want: already covered by a dedicated module, or known noise.
@@ -241,10 +243,14 @@ class SensorsModule(Module):
         self.hwmon_root = Path(config.get("hwmon_root", "/sys/class/hwmon"))
         self.include_unknown = bool(config.get("include_unknown_chips", False))
         self._readings: list[_Reading] = []
+        self._mac_client: macos.TemperatureClient | None = None
         self._available = False
         self._unavailable_reason: str | None = None
 
     async def setup(self) -> None:
+        if sys.platform == "darwin" and "hwmon_root" not in self.config:
+            await self._setup_macos()
+            return
         try:
             self._readings = await asyncio.to_thread(self._discover)
         except Exception as exc:
@@ -260,6 +266,15 @@ class SensorsModule(Module):
             f"sensors module active with {len(self._readings)} input(s) across "
             f"{len({r.chip for r in self._readings})} chip(s)"
         )
+
+    async def _setup_macos(self) -> None:
+        try:
+            self._mac_client = await asyncio.to_thread(macos.TemperatureClient)
+            self._available = bool(await asyncio.to_thread(self._mac_client.list_readings))
+        except (OSError, AttributeError) as exc:
+            logger.warning(f"sensors: {exc}")
+        if not self._available:
+            self._unavailable_reason = "no temperature sensors found"
 
     def _discover(self) -> list[_Reading]:
         results: list[_Reading] = []
@@ -363,6 +378,9 @@ class SensorsModule(Module):
     async def poll(self) -> dict[str, Any]:
         if not self._available:
             return {"available": False, "reason": self._unavailable_reason or "unknown"}
+        if self._mac_client is not None:
+            readings = await asyncio.to_thread(self._mac_client.list_readings)
+            return {"available": True, "readings": readings}
 
         readings: list[dict[str, Any]] = []
         for r in self._readings:

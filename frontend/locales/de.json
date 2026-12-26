@@ -142,6 +142,7 @@
   "settings.widget.gpu.card_help": "Leer zeigt die erste dedizierte Karte. Integrierte Grafik steht mit „(iGPU)“ in der Liste.",
   "widget.youtube.back": "Zurück",
   "widget.youtube.play_all": "Abspielen",
+  "widget.youtube.no_player": "Für Videos fehlt Qt WebEngine.",
   "widget.notes.folders": "Ordner",
   "widget.notes.section_local": "Auf diesem PC",
   "widget.notes.section_smart": "Intelligente Ordner",

@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 
+import { askConfirm } from "../lib/askConfirm";
 import type { Edge } from "../lib/gridTracks";
 import { pick } from "../lib/localized";
 import { useStore } from "../store";
@@ -59,8 +60,14 @@ export function WidgetConfigDialog({
 
   /** Ask before plugin settings that were not saved are left behind. */
   const leave = async (then: () => void) => {
-    if (form.dirty && window.confirm(t("widgets.save_on_close"))) {
-      if (!(await form.save())) return;
+    if (form.dirty) {
+      const answer = await askConfirm(
+        t("widgets.save_on_close"),
+        { accept: t("common.save"), reject: t("common.discard") },
+        "primary",
+      );
+      if (answer === "dismissed") return;
+      if (answer === "accepted" && !(await form.save())) return;
     }
     then();
   };

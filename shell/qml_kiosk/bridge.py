@@ -9,6 +9,7 @@ in view, in QSettings, so a restart opens the same page again.
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import pathlib
@@ -600,6 +601,11 @@ class Bridge(QObject):
     def webView(self):
         """Whether a widget may put a web page into its tile (QtWebEngine)."""
         return self._web_view
+
+    @Property(bool, constant=True)
+    def canPlayVideo(self):
+        """Whether `openVideo` has the QtWebEngine it needs."""
+        return importlib.util.find_spec("PySide6.QtWebEngineWidgets") is not None
 
     @Property(str, constant=True)
     def api(self):

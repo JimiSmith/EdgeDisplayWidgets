@@ -9,6 +9,10 @@
  * the drop instead. It reports the paths and the pointer position; the
  * position says which zone was meant, and the window reads the file through
  * `read_dropped_file`.
+ *
+ * On a Mac the window works like a browser: `tauri.macos.conf.json` turns
+ * Tauri's own handling off, because there it swallows every drop, also the
+ * tiles dragged within the page.
  */
 
 import { invoke, isTauri } from "@tauri-apps/api/core";

@@ -128,6 +128,13 @@ Danach steht das Dashboard auf der Anzeige, das Symbol ist in der Leiste und
 das Einstellungsfenster im Anwendungsmenü. Logs:
 `journalctl --user -u edge-dashboard -u edge-kiosk -f`.
 
+**macOS**, aus dem Repository und nicht mit allem, was Linux hat, siehe
+[macOS](docs/setup.de.md#macos):
+
+```bash
+./scripts/macos-install.sh
+```
+
 ## Mehr
 
 - [Einrichtung und Entwicklung](docs/setup.de.md): Aufbau, Voraussetzungen je

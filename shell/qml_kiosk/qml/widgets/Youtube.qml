@@ -200,8 +200,9 @@ Item {
 
         // Shown in place of the grid
         Text {
-            visible: entries.count === 0
-            text: bridge.tr("widget.youtube.empty")
+            visible: !grid.visible
+            text: bridge.tr(bridge.canPlayVideo ? "widget.youtube.empty" : "widget.youtube.no_player")
+            wrapMode: Text.WordWrap
             color: root.theme ? root.theme["fg-muted"] : "#888888"
             font.pixelSize: 20
             font.family: root.theme ? root.theme["font-ui"] : "sans-serif"
@@ -216,7 +217,7 @@ Item {
          */
         GridView {
             id: grid
-            visible: entries.count > 0
+            visible: bridge.canPlayVideo && entries.count > 0
             model: entries
             clip: true
             boundsBehavior: Flickable.StopAtBounds

@@ -8,10 +8,15 @@
 
 use std::collections::HashSet;
 use std::io::Read;
+#[cfg(target_os = "macos")]
+use std::path::Path;
 use std::path::PathBuf;
 use std::sync::Mutex;
 
 use tauri::{DragDropEvent, Manager};
+
+#[cfg(target_os = "macos")]
+mod menu_bar;
 
 /// Largest file that can be dropped into the window. Plugin archives are
 /// small; the limit only keeps a video dragged in by mistake from ending up
@@ -84,6 +89,7 @@ fn read_dropped_file(
 }
 
 /// What the kiosk needs from the graphical session to find its screen.
+#[cfg(not(target_os = "macos"))]
 const SESSION_VARS: [&str; 6] = [
     "DISPLAY",
     "WAYLAND_DISPLAY",
@@ -94,6 +100,7 @@ const SESSION_VARS: [&str; 6] = [
 ];
 
 /// Units the dashboard consists of, in the order they should come up.
+#[cfg(not(target_os = "macos"))]
 const UNITS: [&str; 2] = ["edge-dashboard.service", "edge-kiosk.service"];
 
 /// Start the dashboard, for when this window finds nothing to talk to.
@@ -108,6 +115,7 @@ const UNITS: [&str; 2] = ["edge-dashboard.service", "edge-kiosk.service"];
 /// backend with a dark display is not what anyone meant by "start it".
 /// `systemctl start` on a running unit does nothing, so this is safe to call
 /// whenever the window cannot reach anything.
+#[cfg(not(target_os = "macos"))]
 #[tauri::command(async)]
 fn start_dashboard() -> Result<(), String> {
     // The units only see the user manager's environment. KDE and GNOME put
@@ -145,6 +153,102 @@ fn start_dashboard() -> Result<(), String> {
     })
 }
 
+#[cfg(target_os = "macos")]
+const BACKEND_AGENT: &str = "app.labratox.edgedashboard.backend";
+
+/// How the login item starts this program: the dashboard and the icon, without the window.
+/// `backend/autostart.py` writes the item.
+#[cfg(target_os = "macos")]
+const BACKGROUND_ARGUMENT: &str = "--background";
+
+/// Start the dashboard on a Mac: the backend as a launchd job, the kiosk as its own app.
+///
+/// The two are separate because the app holds the Input Monitoring permission, which plugins in
+/// the backend must not share. Does nothing to a part that already runs.
+#[cfg(target_os = "macos")]
+#[tauri::command(async)]
+fn start_dashboard() -> Result<(), String> {
+    let contents = find_bundle_contents()?;
+    let domain = get_launchd_domain()?;
+
+    // Fails when the job is already loaded. kickstart reports every other problem.
+    let _ = std::process::Command::new("launchctl")
+        .args(["bootstrap", &domain])
+        .arg(contents.join(format!("Resources/{BACKEND_AGENT}.plist")))
+        .output();
+    run_to_end(
+        std::process::Command::new("launchctl")
+            .args(["kickstart", &format!("{domain}/{BACKEND_AGENT}")]),
+    )?;
+    run_to_end(
+        std::process::Command::new("open")
+            .arg("-g")
+            .arg(contents.join("Helpers/Edge Dash.app")),
+    )
+}
+
+/// Stop what `start_dashboard` started, the display first so it shows no waiting screen.
+#[cfg(target_os = "macos")]
+fn stop_dashboard() -> Result<(), String> {
+    let kiosk = find_bundle_contents()?.join("Helpers/Edge Dash.app/Contents/MacOS/edge-dash");
+    // Both fail when the part does not run, which is what this is for.
+    let _ = std::process::Command::new("pkill")
+        .arg("-f")
+        .arg(kiosk)
+        .output();
+    let _ = std::process::Command::new("launchctl")
+        .args([
+            "bootout",
+            &format!("{}/{BACKEND_AGENT}", get_launchd_domain()?),
+        ])
+        .output();
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+fn find_bundle_contents() -> Result<PathBuf, String> {
+    let program = std::env::current_exe().map_err(|error| error.to_string())?;
+    program
+        .ancestors()
+        .nth(2)
+        .filter(|contents| contents.join("Helpers").is_dir())
+        .map(Path::to_path_buf)
+        .ok_or_else(|| {
+            "this build has no dashboard in it, run scripts/macos-install.sh".to_string()
+        })
+}
+
+#[cfg(target_os = "macos")]
+fn get_launchd_domain() -> Result<String, String> {
+    use std::os::unix::fs::MetadataExt;
+
+    let home = std::env::var_os("HOME").ok_or("HOME is not set")?;
+    let user_id = std::fs::metadata(home)
+        .map_err(|error| error.to_string())?
+        .uid();
+    Ok(format!("gui/{user_id}"))
+}
+
+#[cfg(target_os = "macos")]
+fn run_to_end(command: &mut std::process::Command) -> Result<(), String> {
+    let program = command.get_program().to_string_lossy().into_owned();
+    let output = command
+        .output()
+        .map_err(|error| format!("{program} could not be run: {error}"))?;
+    if output.status.success() {
+        return Ok(());
+    }
+    Err(format!(
+        "{program}: {}",
+        String::from_utf8_lossy(&output.stderr).trim()
+    ))
+}
+
+#[cfg(target_os = "macos")]
+const LINK_OPENER: &str = "open";
+#[cfg(not(target_os = "macos"))]
+const LINK_OPENER: &str = "xdg-open";
+
 /// Open a link in the user's browser.
 ///
 /// A plain `<a href>` in this window would navigate the webview itself, which
@@ -157,7 +261,7 @@ fn open_url(url: String) -> Result<(), String> {
     if !(url.starts_with("https://") || url.starts_with("http://")) {
         return Err("only http and https links can be opened".into());
     }
-    let mut child = std::process::Command::new("xdg-open")
+    let mut child = std::process::Command::new(LINK_OPENER)
         .arg(&url)
         .spawn()
         .map_err(|error| format!("could not open the link: {error}"))?;
@@ -178,6 +282,11 @@ pub fn run() {
             if let tauri::WindowEvent::DragDrop(drop) = event {
                 remember_dropped(window.app_handle(), drop);
             }
+            #[cfg(target_os = "macos")]
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                api.prevent_close();
+                menu_bar::hide_window(window.app_handle());
+            }
         })
         .on_webview_event(|webview, event| {
             if let tauri::WebviewEvent::DragDrop(drop) = event {
@@ -189,6 +298,9 @@ pub fn run() {
         // stack up another window. The second process hands its argv to the
         // first one and exits; the first one shows itself instead.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            #[cfg(target_os = "macos")]
+            menu_bar::show_window(app);
+            #[cfg(not(target_os = "macos"))]
             if let Some(window) = app.get_webview_window("main") {
                 // `show` before `unminimize`: a window closed to the tray is
                 // hidden, not minimised, and unminimising a hidden window
@@ -206,9 +318,34 @@ pub fn run() {
                         .build(),
                 )?;
             }
+            #[cfg(target_os = "macos")]
+            {
+                menu_bar::add_menus(app.handle())?;
+                if std::env::args().any(|argument| argument == BACKGROUND_ARGUMENT) {
+                    menu_bar::hide_window(app.handle());
+                    std::thread::spawn(|| {
+                        if let Err(error) = start_dashboard() {
+                            eprintln!("could not start the dashboard: {error}");
+                        }
+                    });
+                } else {
+                    menu_bar::show_window(app.handle());
+                }
+            }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![start_dashboard, open_url, read_dropped_file])
-        .run(tauri::generate_context!())
-        .expect("could not start the settings window");
+        .invoke_handler(tauri::generate_handler![
+            start_dashboard,
+            open_url,
+            read_dropped_file
+        ])
+        .build(tauri::generate_context!())
+        .expect("could not start the settings window")
+        .run(|_app, _event| {
+            // Opened again, from Finder, Spotlight or the Dock, while it runs.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { .. } = _event {
+                menu_bar::show_window(_app);
+            }
+        });
 }

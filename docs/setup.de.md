@@ -50,6 +50,7 @@ bleibt.
   Installation ist auf Ubuntu 22.04 und 24.04, Debian 13, Fedora 43, Bazzite
   und Arch geprüft. Andere Distributionen sollten ebenso laufen.
 - **Wayland oder X11.** Das Kioskfenster sucht sich seine Anzeige selbst.
+- **macOS**, aus dem Repository gebaut, siehe [macOS](#macos).
 
 Um die meisten Bestandteile kümmert sich die Installation:
 
@@ -365,6 +366,47 @@ absoluten Pfad des Projekts, `__UV__` durch `$(command -v uv)` und
 ersetzen, dann `systemctl --user daemon-reload` und aktivieren. Die
 Kiosk-Unit nutzt absichtlich nicht die virtuelle Umgebung des Backends.
 
+## macOS
+
+Entwickelt auf einem M1 Pro. Einen fertigen Download gibt es nicht, deshalb
+müssen `uv`, Node, Rust und die Kommandozeilenwerkzeuge von Xcode da sein:
+
+```bash
+./scripts/macos-install.sh
+open ~/Applications/EdgeDash.app
+```
+
+Der erste Start fragt nach bis zu zwei Berechtigungen:
+
+| Programm | Berechtigung | Wofür |
+|---|---|---|
+| Edge Dash | Eingabeüberwachung | macOS unterstützt den Touchscreen des Edge nicht, deshalb liest ihn der Kiosk selbst |
+| Edge Dash Backend | Lokales Netzwerk | Widgets, die mit Geräten zu Hause sprechen |
+
+Es sind zwei Programme, weil Plugins im Backend laufen und mit der
+Eingabeüberwachung die Tastatur mitlesen könnten. Nach dem Erlauben in der
+Menüleiste **Dashboard beenden** wählen und das Programm neu öffnen.
+
+- **Das Symbol in der Menüleiste** öffnet das Einstellungsfenster. Wer das
+  Fenster schließt oder Cmd+Q drückt, behält das Symbol. **Dashboard beenden**
+  stoppt auch die Anzeige und das Backend.
+- **Der Autostart** unter System schreibt einen Launch Agent, der das
+  Einstellungsfenster verborgen öffnet. Das startet dann Backend und Kiosk.
+- **Das Programm enthält alles, was es braucht**, auch ein eigenes Python, und
+  muss in `~/Applications` bleiben. Das Projektverzeichnis dient nur zum Bauen.
+  Zum Aktualisieren `git pull` und das Skript noch einmal starten.
+- **Die Einstellungen** liegen in `~/.config/edge-dashboard/config.yaml`, das
+  Log des Backends ist `~/Library/Logs/edge-dashboard.log`.
+- **Videos von YouTube** und Store-Widgets, die eine Webseite zeigen, brauchen
+  die Web-Engine von Qt. Sie würde die 230 MB des Programms mehr als
+  verdoppeln und ist deshalb nur nach `./scripts/macos-install.sh --with-web`
+  dabei.
+
+Was nicht geht: das Medien-Widget, mehr als ein Finger zugleich, der
+Gerätemodus und das Hintergrundbild des Desktops durch ein durchsichtiges
+Fenster. Stattdessen kann ein Theme das Hintergrundbild mitbringen, siehe
+[Ein Theme schreiben](themes.de.md).
+
 ## Die Anzeige einrichten
 
 Das Kioskfenster sucht sich seine Anzeige in dieser Reihenfolge:
@@ -506,6 +548,8 @@ scripts/
   install.sh          Der Installer, erledigt alles Folgende mit
   fetch-settings-window.sh  Lädt das fertige Einstellungsfenster
   install-desktop.sh  Symbol und Menüeintrag des Einstellungsfensters
+  macos-install.sh    Der Installer für einen Mac
+  macos-trim-qt.py    Nimmt unbenutzte Teile von Qt aus dem Mac-Programm
   window-rule.sh      Hält den Kiosk aus der Fensterliste, je Compositor
   make-icon.py        Zeichnet alle Symboldateien aus backend/brand.py
 docs/

@@ -18,12 +18,14 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import re
+import sys
 import threading
 from pathlib import Path
 from typing import Any
 
 from loguru import logger
 
+from .. import macos
 from .base import Module, register_module
 
 #: Where the kernel lists graphics devices. A class attribute on the module,
@@ -213,6 +215,22 @@ class NvidiaCard:
 _NVML_LOCK = threading.Lock()
 
 
+class AppleCard:
+    """The graphics unit of a Mac with Apple silicon."""
+
+    id = macos.GPU_ID
+    integrated = True
+
+    def __init__(self, name: str) -> None:
+        self.name = name
+
+    def read(self) -> dict[str, Any]:
+        card = macos.get_gpu()
+        if card is None:
+            raise RuntimeError("no load reported")
+        return card
+
+
 @register_module
 class GpuModule(Module):
     """Every graphics card in the machine, NVIDIA and AMD alike.
@@ -231,18 +249,32 @@ class GpuModule(Module):
 
     def __init__(self, config: dict[str, Any]) -> None:
         super().__init__(config)
-        self.cards: list[AmdCard | NvidiaCard] = []
+        self.cards: list[AmdCard | NvidiaCard | AppleCard] = []
         self._nv: Any = None
         self._notes: list[str] = []
 
     async def setup(self) -> None:
-        self.cards = [*self._find_nvidia(), *self._find_amd()]
+        if sys.platform == "darwin":
+            self.cards = await asyncio.to_thread(self._find_apple)
+        else:
+            self.cards = [*self._find_nvidia(), *self._find_amd()]
         # Dedicated cards first: without a choice, the tile shows the first.
         self.cards.sort(key=lambda card: (card.integrated, card.id))
         if self.cards:
             logger.info("gpu module: " + ", ".join(f"{c.name} ({c.id})" for c in self.cards))
         else:
             logger.warning("gpu module: no graphics card found (" + "; ".join(self._notes) + ")")
+
+    def _find_apple(self) -> list[AppleCard]:
+        try:
+            card = macos.get_gpu()
+        except Exception as exc:
+            self._notes.append(f"ioreg failed: {exc}")
+            return []
+        if card is None:
+            self._notes.append("no Apple graphics unit")
+            return []
+        return [AppleCard(card["name"])]
 
     def _find_nvidia(self) -> list[NvidiaCard]:
         try:

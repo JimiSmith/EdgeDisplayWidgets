@@ -124,6 +124,13 @@ Afterwards the dashboard is on the display, the tray icon is there and the
 settings window is in the application menu. Logs:
 `journalctl --user -u edge-dashboard -u edge-kiosk -f`.
 
+**macOS**, from the repository and without everything Linux has, see
+[macOS](docs/setup.md#macos):
+
+```bash
+./scripts/macos-install.sh
+```
+
 ## More
 
 - [Setup and development](docs/setup.md): architecture, requirements per

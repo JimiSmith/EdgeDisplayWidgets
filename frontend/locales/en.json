@@ -142,6 +142,7 @@
   "settings.widget.gpu.card_help": "Empty shows the first dedicated card. Integrated graphics are listed with “(iGPU)”.",
   "widget.youtube.back": "Back",
   "widget.youtube.play_all": "Play",
+  "widget.youtube.no_player": "Videos need Qt WebEngine, which is not installed.",
   "widget.notes.folders": "Folders",
   "widget.notes.section_local": "On this PC",
   "widget.notes.section_smart": "Smart folders",
