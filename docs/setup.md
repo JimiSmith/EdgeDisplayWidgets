@@ -390,6 +390,13 @@ the Xcode command line tools have to be there:
 open ~/Applications/EdgeDash.app
 ```
 
+For another Mac, `./scripts/macos-install.sh --no-install` only builds and
+leaves `EdgeDash.zip` in the `macos` folder under `build`. That Mac needs macOS
+14.4 or later, the same processor type (Apple silicon or Intel) and none of the
+tools above. Unpack the file there and move the app to a folder of your choice
+before opening it. The app is not notarized by Apple, so macOS blocks a
+downloaded copy at first. Allow it in System Settings under Privacy & Security.
+
 The first start asks for up to two permissions:
 
 | App | Permission | Why |
@@ -406,9 +413,10 @@ the menu bar and open the app again.
   backend as well.
 - **Autostart** under System writes a launch agent that opens the settings
   window hidden, which then starts the backend and the kiosk.
-- **The app holds everything it needs**, with a Python of its own, and has to
-  stay in `~/Applications`. The checkout is only there to build it. To update,
-  pull and run the script again.
+- **The app holds everything it needs**, with a Python of its own, and runs from
+  any folder. After moving it, open it once from there and switch **Autostart**
+  on again. The checkout is only there to build it. To update, pull and run the
+  script again.
 - **The settings** are in `~/.config/edge-dashboard/config.yaml`, the backend's
   log is `~/Library/Logs/edge-dashboard.log`.
 - **Videos from YouTube** and store widgets that show a web page need Qt's web

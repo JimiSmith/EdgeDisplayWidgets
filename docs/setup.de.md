@@ -376,6 +376,15 @@ müssen `uv`, Node, Rust und die Kommandozeilenwerkzeuge von Xcode da sein:
 open ~/Applications/EdgeDash.app
 ```
 
+Für einen anderen Mac baut `./scripts/macos-install.sh --no-install` nur und
+legt `EdgeDash.zip` unter `build` im Ordner `macos` ab. Der andere Mac braucht
+macOS 14.4 oder neuer, denselben Prozessortyp (Apple-Chip oder Intel) und keines
+der Werkzeuge oben.
+Die Datei dort entpacken und das Programm vor dem Öffnen in einen Ordner der
+Wahl bewegen. Es ist nicht von Apple notarisiert, deshalb blockiert macOS eine
+heruntergeladene Kopie zuerst. Erlauben lässt sie sich in den
+Systemeinstellungen unter Datenschutz & Sicherheit.
+
 Der erste Start fragt nach bis zu zwei Berechtigungen:
 
 | Programm | Berechtigung | Wofür |
@@ -393,7 +402,8 @@ Menüleiste **Dashboard beenden** wählen und das Programm neu öffnen.
 - **Der Autostart** unter System schreibt einen Launch Agent, der das
   Einstellungsfenster verborgen öffnet. Das startet dann Backend und Kiosk.
 - **Das Programm enthält alles, was es braucht**, auch ein eigenes Python, und
-  muss in `~/Applications` bleiben. Das Projektverzeichnis dient nur zum Bauen.
+  läuft aus jedem Ordner. Nach dem Verschieben einmal von dort öffnen und den
+  **Autostart** neu einschalten. Das Projektverzeichnis dient nur zum Bauen.
   Zum Aktualisieren `git pull` und das Skript noch einmal starten.
 - **Die Einstellungen** liegen in `~/.config/edge-dashboard/config.yaml`, das
   Log des Backends ist `~/Library/Logs/edge-dashboard.log`.

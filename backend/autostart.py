@@ -32,6 +32,7 @@ import subprocess
 import sys
 from dataclasses import asdict, dataclass
 from pathlib import Path
+from xml.parsers.expat import ExpatError
 
 from loguru import logger
 
@@ -63,8 +64,15 @@ UNITS = ("edge-dashboard.service", "edge-kiosk.service")
 
 COMMAND_TIMEOUT_S = 5.0
 
-#: Where `scripts/macos-install.sh` puts the settings window.
-MACOS_APP = Path.home() / "Applications" / "EdgeDash.app"
+
+def find_macos_app(code: Path) -> Path | None:
+    """The app that holds this code. None in a checkout."""
+    return next((folder for folder in code.parents if folder.suffix == ".app"), None)
+
+
+MACOS_APP = find_macos_app(ROOT)
+#: macOS runs a downloaded app from a temporary folder of this name until the user moves it.
+MACOS_TEMPORARY_FOLDER = "AppTranslocation"
 MACOS_AGENT_LABEL = "app.labratox.edgedashboard.login"
 MACOS_AGENT = Path.home() / "Library" / "LaunchAgents" / f"{MACOS_AGENT_LABEL}.plist"
 
@@ -173,23 +181,41 @@ def set_enabled(enabled: bool) -> AutostartStatus:
 
 
 def _macos_status() -> AutostartStatus:
-    if not MACOS_APP.is_dir():
+    if MACOS_APP is None:
         return AutostartStatus(
             supported=False, enabled=False, units=[],
-            reason=f"{MACOS_APP} is missing, run scripts/macos-install.sh")
-    return AutostartStatus(supported=True, enabled=MACOS_AGENT.is_file(), units=[MACOS_APP.name])
+            reason="This backend runs from a checkout. Build the app with scripts/macos-install.sh")
+    if MACOS_TEMPORARY_FOLDER in MACOS_APP.parts:
+        return AutostartStatus(
+            supported=False, enabled=False, units=[],
+            reason=f"Quit the dashboard, move {MACOS_APP.name} to Applications and open it there")
+    return AutostartStatus(supported=True, enabled=_is_macos_agent_current(MACOS_APP),
+                           units=[MACOS_APP.name])
+
+
+def _macos_agent_command(app: Path) -> list[str]:
+    return [str(app / "Contents" / "MacOS" / "edgedash"), "--background"]
+
+
+def _is_macos_agent_current(app: Path) -> bool:
+    """False also for an agent that starts the app from a folder it has left."""
+    try:
+        agent = plistlib.loads(MACOS_AGENT.read_bytes())
+    except (OSError, plistlib.InvalidFileException, ExpatError):
+        return False
+    return agent.get("ProgramArguments") == _macos_agent_command(app)
 
 
 def _set_enabled_on_macos(enabled: bool) -> AutostartStatus:
     """Only the file: launchd reads the folder at login, and what runs now stays as it is."""
     state = _macos_status()
-    if state.reason is not None:
+    if MACOS_APP is None or state.reason is not None:
         raise AutostartUnavailable(state.reason)
     if enabled:
         MACOS_AGENT.parent.mkdir(parents=True, exist_ok=True)
         MACOS_AGENT.write_bytes(plistlib.dumps({
             "Label": MACOS_AGENT_LABEL,
-            "ProgramArguments": [str(MACOS_APP / "Contents" / "MacOS" / "edgedash"), "--background"],
+            "ProgramArguments": _macos_agent_command(MACOS_APP),
             "RunAtLoad": True,
         }))
     else:

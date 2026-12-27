@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# Builds ~/Applications/EdgeDash.app from this checkout. The app holds everything it needs, so the
-# checkout can go afterwards. Run it again after an update.
+# Builds EdgeDash.app from this checkout and puts it into ~/Applications. The app holds everything it
+# needs and runs from any folder, on any Mac with the same processor type. Run it again after an
+# update.
 #
+#   --no-install only builds, and leaves build/macos/EdgeDash.app and EdgeDash.zip
 #   --with-web   adds Qt's web engine (about 340 MB), for the YouTube player and
 #                for store widgets that show a web page
 #
@@ -16,20 +18,33 @@
 set -euo pipefail
 
 with_web=()
-case "${1:-}" in
-    "") ;;
-    --with-web) with_web=(--with-web) ;;
-    *) echo "usage: $0 [--with-web]" >&2; exit 2 ;;
-esac
+install=yes
+for option in "$@"; do
+    case "$option" in
+        --with-web) with_web=(--with-web) ;;
+        --no-install) install=no ;;
+        *) echo "usage: $0 [--with-web] [--no-install]" >&2; exit 2 ;;
+    esac
+done
 
 project="$(cd "$(dirname "$0")/.." && pwd)"
 installed="$HOME/Applications/EdgeDash.app"
 staged="$project/build/macos/EdgeDash.app"
+archive="$project/build/macos/EdgeDash.zip"
 agent="app.labratox.edgedashboard.backend"
 
 for tool in uv npm cargo clang; do
     command -v "$tool" >/dev/null || { echo "$tool is missing" >&2; exit 1; }
 done
+
+# Without it, clang and uv build for the macOS version of this Mac.
+MACOSX_DEPLOYMENT_TARGET="$(plutil -extract bundle.macOS.minimumSystemVersion raw \
+    "$project/gui/src-tauri/tauri.macos.conf.json")"
+export MACOSX_DEPLOYMENT_TARGET
+case "$(uname -m)" in
+    arm64) python_platform=aarch64-apple-darwin ;;
+    *) python_platform=x86_64-apple-darwin ;;
+esac
 
 echo "Settings window"
 (
@@ -37,7 +52,7 @@ echo "Settings window"
     [[ -d node_modules ]] || npm ci
     npm run tauri build
 )
-rm -rf "$staged"
+rm -rf "$staged" "$archive"
 mkdir -p "$(dirname "$staged")"
 cp -Rp "$project/gui/src-tauri/target/release/bundle/macos/EdgeDash.app" "$staged"
 resources="$staged/Contents/Resources"
@@ -54,6 +69,7 @@ rm -rf "$library/EXTERNALLY-MANAGED" "$library"/{idlelib,ensurepip,tkinter,turtl
 uv export --quiet --project "$project" --frozen --no-dev --no-emit-project \
     --output-file "$project/build/macos/requirements.txt"
 uv pip install --quiet --python "$python" --link-mode copy \
+    --python-platform "$python_platform" --only-binary :all: \
     --requirements "$project/build/macos/requirements.txt" PySide6
 "$python" -I -B "$project/scripts/macos-trim-qt.py" "$library/site-packages" ${with_web[@]+"${with_web[@]}"}
 
@@ -64,44 +80,39 @@ echo "Dashboard"
 mkdir "$resources/dashboard"
 rsync -a --exclude __pycache__ \
     "$project"/{backend,shell,frontend,widgets,config.yaml,LICENSE} "$resources/dashboard/"
-# Relative to site-packages, makes the folder importable.
-echo "../../../../dashboard" > "$library/site-packages/edge_dashboard.pth"
-# Now, because a file that Python writes later would break the signature.
-"$python" -I -m compileall -q -f -j 0 -s "$staged" -p "$installed" "$library" "$resources/dashboard"
+# Relative to site-packages, makes the backend and the kiosk importable.
+printf '%s\n' ../../../../dashboard ../../../../dashboard/shell \
+    > "$library/site-packages/edge_dashboard.pth"
+# Now, because a file that Python writes later would break the signature. Unchecked, because a copy
+# of the app can have other file times.
+"$python" -I -m compileall -q -f -j 0 --invalidation-mode unchecked-hash -s "$staged" \
+    "$library" "$resources/dashboard"
 
-# build_helper <app> <Info.plist> <what Python runs, as C strings>
+# build_helper <app> <Info.plist> <Python module to run>
 build_helper() {
-    local app="$staged/Contents/Helpers/$1" info="$2" target="$3"
+    local app="$staged/Contents/Helpers/$1" info="$2" module="$3"
     mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
     cp "$project/packaging/macos/$info" "$app/Contents/Info.plist"
     cp "$project/gui/src-tauri/icons/icon.icns" "$app/Contents/Resources/"
     clang -Wall -Wextra -Werror -O2 \
-        -DLAUNCHER_PYTHON="\"$installed/Contents/Resources/python/bin/python3.13\"" \
-        -DLAUNCHER_TARGET="$target" \
+        -DLAUNCHER_MODULE="\"$module\"" \
         -o "$app/Contents/MacOS/edge-dash" "$project/packaging/macos/launcher.c"
     # The hardened runtime keeps other programs from loading code into the launcher.
     codesign --force --sign - --options runtime "$app"
 }
-build_helper "Edge Dash.app" Info.plist \
-    "\"$installed/Contents/Resources/dashboard/shell/qml_kiosk/main.py\""
-build_helper "Edge Dash Backend.app" Backend-Info.plist '"-m", "backend.main"'
-
-plist="$resources/$agent.plist"
-plutil -create xml1 "$plist"
-plutil -insert Label -string "$agent" "$plist"
-plutil -insert ProgramArguments -array "$plist"
-plutil -insert ProgramArguments -string \
-    "$installed/Contents/Helpers/Edge Dash Backend.app/Contents/MacOS/edge-dash" -append "$plist"
-plutil -insert StandardErrorPath -string "$HOME/Library/Logs/edge-dashboard.log" "$plist"
-# launchd's own PATH has only the system's folders. Quick actions and plugins need the others.
-plutil -insert EnvironmentVariables -dictionary "$plist"
-plutil -insert EnvironmentVariables.PATH -string \
-    "$HOME/.local/bin:$(dirname "$(command -v uv)"):/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin" \
-    "$plist"
+build_helper "Edge Dash.app" Info.plist qml_kiosk.main
+build_helper "Edge Dash Backend.app" Backend-Info.plist backend.main
 
 codesign --force --sign - "$staged"
 codesign --verify --strict "$staged"
 "$python" -I -B -c "import backend.main, PySide6.QtQml, PySide6.QtTest, PySide6.QtWebSockets"
+
+if [[ $install == no ]]; then
+    ditto -c -k --keepParent "$staged" "$archive"
+    echo
+    du -sh "$staged" "$archive"
+    exit
+fi
 
 echo "Install"
 was_running=no
@@ -116,4 +127,4 @@ if [[ $was_running == yes ]]; then open -g "$installed" --args --background; fi
 
 echo
 du -sh "$installed"
-echo "Open it from there. Start at login is a switch in it, under System."
+echo "Open it from there, or move it to another folder first. Start at login is a switch in it, under System."

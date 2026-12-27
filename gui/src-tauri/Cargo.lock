@@ -834,6 +834,7 @@ name = "edgedash"
 version = "1.9.2"
 dependencies = [
  "log",
+ "plist",
  "tauri",
  "tauri-build",
  "tauri-plugin-log",
