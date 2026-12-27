@@ -22,8 +22,9 @@ tauri-plugin-log = "2"
 log = "0.4"
 tauri-plugin-single-instance = "2"
 
-# Only here: on Linux the backend brings the tray icon.
 [target.'cfg(target_os = "macos")'.dependencies]
+plist = "1"
+# Only here: on Linux the backend brings the tray icon.
 tauri = { version = "2.12", features = ["tray-icon"] }
 
 [profile.release]

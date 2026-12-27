@@ -23,6 +23,9 @@
     ],
     "icon": [
       "icons/icon.icns"
-    ]
+    ],
+    "macOS": {
+      "minimumSystemVersion": "14.4"
+    }
   }
 }

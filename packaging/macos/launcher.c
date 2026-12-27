@@ -1,7 +1,9 @@
 // Starts a part of Edge Dash as the child of an app, so macOS gives permissions to that app and not
-// to Python or a terminal. The program and its arguments are fixed when the app is built, because
-// everything that runs below this process shares the permissions.
+// to Python or a terminal. It takes no arguments and runs only the Python of the app
+// around it, because everything that runs below this process shares the permissions.
 
+#include <limits.h>
+#include <mach-o/dyld.h>
 #include <signal.h>
 #include <spawn.h>
 #include <stdio.h>
@@ -26,7 +28,28 @@ static int is_allowed(const char *variable) {
     return 0;
 }
 
+// Writes the path of the Python in EdgeDash.app. This program is in
+// EdgeDash.app/Contents/Helpers/<helper>.app/Contents/MacOS. Returns 0 if a path is too long.
+static int find_python(char python[PATH_MAX]) {
+    char unresolved[PATH_MAX], contents[PATH_MAX];
+    uint32_t size = sizeof unresolved;
+    if (_NSGetExecutablePath(unresolved, &size) != 0 || !realpath(unresolved, contents)) return 0;
+    for (int level = 0; level < 5; level++) {
+        char *separator = strrchr(contents, '/');
+        if (!separator) return 0;
+        *separator = '\0';
+    }
+    int length = snprintf(python, PATH_MAX, "%s/Resources/python/bin/python3.13", contents);
+    return length > 0 && length < PATH_MAX;
+}
+
 int main(void) {
+    char python[PATH_MAX];
+    if (!find_python(python)) {
+        fprintf(stderr, "Edge Dash: cannot find the app around this program\n");
+        return 1;
+    }
+
     size_t variable_count = 0;
     while (environ[variable_count]) variable_count++;
     char **environment = calloc(variable_count + 2, sizeof *environment);
@@ -50,11 +73,11 @@ int main(void) {
     posix_spawnattr_setflags(&attributes, POSIX_SPAWN_SETSIGMASK);
     posix_spawnattr_setsigmask(&attributes, &previous);
 
-    char *arguments[] = {LAUNCHER_PYTHON, "-I", "-B", "-u", LAUNCHER_TARGET, NULL};
+    char *arguments[] = {python, "-I", "-B", "-u", "-m", LAUNCHER_MODULE, NULL};
     pid_t child;
-    int error = posix_spawn(&child, LAUNCHER_PYTHON, NULL, &attributes, arguments, environment);
+    int error = posix_spawn(&child, python, NULL, &attributes, arguments, environment);
     if (error) {
-        fprintf(stderr, "Edge Dash: cannot start %s: %s\n", LAUNCHER_PYTHON, strerror(error));
+        fprintf(stderr, "Edge Dash: cannot start %s: %s\n", python, strerror(error));
         return 1;
     }
     kiosk_pid = child;

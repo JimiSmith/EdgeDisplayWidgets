@@ -16,6 +16,8 @@ use std::sync::Mutex;
 use tauri::{DragDropEvent, Manager};
 
 #[cfg(target_os = "macos")]
+mod backend_agent;
+#[cfg(target_os = "macos")]
 mod menu_bar;
 
 /// Largest file that can be dropped into the window. Plugin archives are
@@ -153,9 +155,6 @@ fn start_dashboard() -> Result<(), String> {
     })
 }
 
-#[cfg(target_os = "macos")]
-const BACKEND_AGENT: &str = "app.labratox.edgedashboard.backend";
-
 /// How the login item starts this program: the dashboard and the icon, without the window.
 /// `backend/autostart.py` writes the item.
 #[cfg(target_os = "macos")]
@@ -169,17 +168,10 @@ const BACKGROUND_ARGUMENT: &str = "--background";
 #[tauri::command(async)]
 fn start_dashboard() -> Result<(), String> {
     let contents = find_bundle_contents()?;
-    let domain = get_launchd_domain()?;
-
-    // Fails when the job is already loaded. kickstart reports every other problem.
-    let _ = std::process::Command::new("launchctl")
-        .args(["bootstrap", &domain])
-        .arg(contents.join(format!("Resources/{BACKEND_AGENT}.plist")))
-        .output();
-    run_to_end(
-        std::process::Command::new("launchctl")
-            .args(["kickstart", &format!("{domain}/{BACKEND_AGENT}")]),
-    )?;
+    if backend_agent::is_from_other_app(&contents)? {
+        stop_dashboard()?;
+    }
+    backend_agent::start(&contents)?;
     run_to_end(
         std::process::Command::new("open")
             .arg("-g")
@@ -190,19 +182,12 @@ fn start_dashboard() -> Result<(), String> {
 /// Stop what `start_dashboard` started, the display first so it shows no waiting screen.
 #[cfg(target_os = "macos")]
 fn stop_dashboard() -> Result<(), String> {
-    let kiosk = find_bundle_contents()?.join("Helpers/Edge Dash.app/Contents/MacOS/edge-dash");
-    // Both fail when the part does not run, which is what this is for.
+    // Fails when the kiosk does not run. Without the folder, because the app can have moved since
+    // the kiosk started.
     let _ = std::process::Command::new("pkill")
-        .arg("-f")
-        .arg(kiosk)
+        .args(["-f", r"/Edge Dash\.app/Contents/MacOS/edge-dash"])
         .output();
-    let _ = std::process::Command::new("launchctl")
-        .args([
-            "bootout",
-            &format!("{}/{BACKEND_AGENT}", get_launchd_domain()?),
-        ])
-        .output();
-    Ok(())
+    backend_agent::stop()
 }
 
 #[cfg(target_os = "macos")]
@@ -216,17 +201,6 @@ fn find_bundle_contents() -> Result<PathBuf, String> {
         .ok_or_else(|| {
             "this build has no dashboard in it, run scripts/macos-install.sh".to_string()
         })
-}
-
-#[cfg(target_os = "macos")]
-fn get_launchd_domain() -> Result<String, String> {
-    use std::os::unix::fs::MetadataExt;
-
-    let home = std::env::var_os("HOME").ok_or("HOME is not set")?;
-    let user_id = std::fs::metadata(home)
-        .map_err(|error| error.to_string())?
-        .uid();
-    Ok(format!("gui/{user_id}"))
 }
 
 #[cfg(target_os = "macos")]

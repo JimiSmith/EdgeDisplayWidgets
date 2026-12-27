@@ -6,8 +6,9 @@
 
 - **The dashboard runs on a Mac.** `scripts/macos-install.sh` builds one app
   from the repository, with touch on the Edge, the graphics unit, temperatures, an
-  icon in the menu bar and a start at login. The setup guide names what does
-  not work there.
+  icon in the menu bar and a start at login. The app runs from any folder, and
+  with `--no-install` the script builds it for another Mac. The setup guide
+  names what does not work there.
 - **Taps on the Edge that leave the desktop alone, for niri.** With the switch
   under System, Touch in the settings window the kiosk reads the touchscreen
   itself, so a tap no longer takes the keyboard from the window one is typing
